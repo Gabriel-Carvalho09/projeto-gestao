@@ -48,3 +48,12 @@ class VendaRead(BaseModel):
     criado_em: datetime
     itens: list[ItemVendaRead]
 
+
+class VendaUpdate(BaseModel):
+    cliente_id: int = Field(gt=0)
+    data_venda: date
+    vencimento: date | None = None
+    desconto_total: Decimal = Field(default=Decimal("0.00"), ge=0, max_digits=12, decimal_places=2)
+    observacoes: str | None = Field(default=None, max_length=2000)
+    itens: list[ItemVendaCreate] = Field(min_length=1)
+

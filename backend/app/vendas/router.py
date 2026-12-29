@@ -1,11 +1,11 @@
 from datetime import date
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.orm import Session
 
 from app.db import get_db
-from app.vendas.schemas import VendaCreate, VendaRead
-from app.vendas.service import criar_venda, listar_vendas, obter_venda
+from app.vendas.schemas import VendaCreate, VendaRead, VendaUpdate
+from app.vendas.service import atualizar_venda, criar_venda, excluir_venda, listar_vendas, obter_venda
 
 router = APIRouter(prefix="/vendas", tags=["vendas"])
 
@@ -42,3 +42,30 @@ def consultar(venda_id: int, db: Session = Depends(get_db)) -> VendaRead:
     if venda is None:
         raise HTTPException(status_code=404, detail="Venda não encontrada.")
     return venda
+
+
+@router.patch("/{venda_id}", response_model=VendaRead)
+def editar(venda_id: int, dados: VendaUpdate, db: Session = Depends(get_db)) -> VendaRead:
+    venda = obter_venda(db, venda_id)
+    if venda is None:
+        raise HTTPException(status_code=404, detail="Venda não encontrada.")
+    try:
+        return atualizar_venda(db, venda, dados)
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        db.rollback()
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.delete("/{venda_id}", status_code=status.HTTP_204_NO_CONTENT)
+def excluir(venda_id: int, db: Session = Depends(get_db)) -> Response:
+    venda = obter_venda(db, venda_id)
+    if venda is None:
+        raise HTTPException(status_code=404, detail="Venda não encontrada.")
+    try:
+        excluir_venda(db, venda)
+    except ValueError as exc:
+        db.rollback()
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return Response(status_code=204)

@@ -59,6 +59,9 @@ Despesas podem ser cadastradas sem categoria; categorias antigas continuam armaz
 
 ## Documentação
 
+- [Dashboard](docs/dashboard.md)
+- [Edição e exclusão](docs/edicao-exclusao.md)
+
 - [Módulo de clientes](docs/clientes.md)
 - [Módulo de vendas](docs/vendas.md)
 - [Arquitetura](docs/arquitetura.md)
@@ -67,5 +70,14 @@ Despesas podem ser cadastradas sem categoria; categorias antigas continuam armaz
 - [Roadmap](docs/roadmap.md)
 
 ## Limitações
+
+Ao trocar de branch com Docker Compose, recrie os serviços backend e frontend para garantir que os containers estejam usando a cópia atual do repositório, sem apagar banco ou volumes:
+
+```powershell
+docker compose up -d --force-recreate backend frontend
+docker compose logs -f frontend
+```
+
+Execute esses comandos na raiz `projeto-gestao`, na branch `feat/dashboard`. Se o navegador mantiver a tela antiga, use `Ctrl+F5` ou uma janela anônima.
 
 Ainda não há autenticação nem tabela de consultoras. Portanto, não existe isolamento real por conta nesta etapa: o backend não aceita `consultora_id` livre do navegador e o ambiente local deve usar somente dados fictícios. Produtos, estoque, vendas, pagamentos, financeiro e planos pagos estão fora do escopo.
