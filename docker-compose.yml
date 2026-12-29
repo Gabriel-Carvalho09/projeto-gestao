@@ -20,6 +20,11 @@ services:
       CORS_ORIGINS: '["http://localhost:5173"]'
       SESSION_EXPIRE_HOURS: 12
       COOKIE_SECURE: "false"
+      FRONTEND_URL: http://localhost:5173
+      MAIL_ENABLED: "true"
+      MAIL_HOST: mailpit
+      MAIL_PORT: 1025
+      MAIL_FROM: no-reply@projetogestao.local
     volumes: [./backend:/app]
     ports: ["8000:8000"]
     depends_on:
@@ -34,6 +39,9 @@ services:
     depends_on: [backend]
     # --force evita que o Vite reutilize uma otimização antiga ao trocar de branch.
     command: sh -c "npm install && npm run dev -- --force"
+  mailpit:
+    image: axllent/mailpit:latest
+    ports: ["8025:8025", "1025:1025"]
 volumes:
   postgres_data:
   frontend_node_modules:

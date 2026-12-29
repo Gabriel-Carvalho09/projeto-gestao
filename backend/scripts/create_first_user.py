@@ -19,7 +19,7 @@ def main() -> None:
     with SessionLocal() as db:
         if db.scalar(select(Usuario).where(Usuario.email == email)):
             raise SystemExit("Já existe um usuário com este e-mail.")
-        db.add(Usuario(nome=nome, email=email, senha_hash=password_hasher.hash(senha), ativo=True))
+        db.add(Usuario(nome=nome, email=email, senha_hash=password_hasher.hash(senha), ativo=True, email_verificado=True))
         db.commit()
     print(f"Conta criada para {email}. Associe dados legados explicitamente antes do login.")
 

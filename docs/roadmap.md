@@ -20,4 +20,4 @@ O Dashboard comercial está disponível na página inicial, com resumo por perí
 5. **Frontend UI — planejada** (`feat/frontend-ui`): menu lateral, navegação consistente, dashboard, responsividade, acessibilidade e melhorias visuais. Esta etapa não será implementada na branch atual.
 6. Piloto final: validação integrada do produto antes do uso com dados reais.
 
-Cada etapa deve incluir modelo/migração, regras de domínio, endpoints, interface, testes e documentação.
+Cada etapa deve incluir modelo/migração, regras de domínio, endpoints, interface, testes e documentação.\n\n## Próxima etapa planejada: auditoria de segurança\n\n**Branch:** `security/auditoria`\n\nRevisão completa de autenticação/autorização, isolamento entre contas, sessões, CSRF/XSS, entradas, CORS, rate limiting, segredos, dependências, dados pessoais, logs, backup/recuperação, testes de segurança e configuração de produção. As proteções essenciais permanecem ativas desde as etapas atuais.

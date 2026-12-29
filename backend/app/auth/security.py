@@ -8,7 +8,7 @@ from fastapi import Depends, HTTPException, Request, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.auth.models import Sessao, Usuario
+from app.auth.models import Sessao, TokenAutenticacao, Usuario
 from app.config import settings
 from app.db import get_db
 
@@ -38,6 +38,12 @@ def create_session(db: Session, user: Usuario) -> tuple[Sessao, str, str]:
     db.add(session)
     db.commit()
     return session, raw_session, raw_csrf
+
+
+def create_one_time_token(db: Session, user: Usuario, finalidade: str, hours: int) -> str:
+    raw = secrets.token_urlsafe(48)
+    db.add(TokenAutenticacao(usuario_id=user.id, finalidade=finalidade, token_hash=hash_token(raw), expira_em=datetime.now(timezone.utc) + timedelta(hours=hours)))
+    return raw
 
 
 def current_session(request: Request, db: Session) -> tuple[Sessao, Usuario]:

@@ -14,6 +14,8 @@ class Usuario(Base):
     email: Mapped[str] = mapped_column(String(320), nullable=False, unique=True, index=True)
     senha_hash: Mapped[str] = mapped_column(String(512), nullable=False)
     ativo: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="true")
+    email_verificado: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")
+    google_sub: Mapped[str | None] = mapped_column(String(255), nullable=True, unique=True)
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     atualizado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
 
@@ -28,3 +30,15 @@ class Sessao(Base):
     expira_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
     revogada_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     criada_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class TokenAutenticacao(Base):
+    __tablename__ = "tokens_autenticacao"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    usuario_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id", ondelete="CASCADE"), nullable=False, index=True)
+    finalidade: Mapped[str] = mapped_column(String(30), nullable=False, index=True)
+    token_hash: Mapped[str] = mapped_column(String(128), nullable=False, unique=True, index=True)
+    expira_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    usado_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)

@@ -29,5 +29,16 @@ class UsuarioRead(BaseModel):
     nome: str
     email: str
     ativo: bool
+    email_verificado: bool
     criado_em: datetime
     atualizado_em: datetime
+
+
+class EmailRequest(BaseModel):
+    email: EmailStr
+
+
+class ResetPasswordRequest(BaseModel):
+    token: str = Field(min_length=20)
+    senha: str = Field(min_length=10, max_length=256)
+    confirmar_senha: str = Field(min_length=1, max_length=256)

@@ -21,11 +21,15 @@ def test_limitacao_de_tentativas_de_login(client):
     assert client.post("/auth/login", json={"email": "limite@example.com", "senha": "errada"}).status_code == 429
 
 
-def test_criar_conta_valida_e_fazer_login(client):
+def test_criar_conta_valida_e_fazer_login(client, monkeypatch):
+    sent = []
+    monkeypatch.setattr("app.auth.router.send_email", lambda to, subject, body: sent.append(body))
     client.cookies.clear()
     response = client.post("/auth/register", json={"nome": "Ana Consultora", "email": "ana@example.com", "senha": "SenhaSegura1", "confirmar_senha": "SenhaSegura1"})
     assert response.status_code == 201
     assert "senha_hash" not in response.json()
+    token = sent[0].split("token=", 1)[1]
+    assert client.get("/auth/verify-email", params={"token": token}).status_code == 200
     login = client.post("/auth/login", json={"email": "ana@example.com", "senha": "SenhaSegura1"})
     assert login.status_code == 200
     assert login.json()["nome"] == "Ana Consultora"
@@ -40,10 +44,37 @@ def test_cadastro_rejeita_duplicado_senha_invalida_e_senhas_diferentes(client):
     assert weak.status_code == 422
 
 
-def test_contas_novas_comecam_sem_dados_da_conta_anterior(client):
+def test_contas_novas_comecam_sem_dados_da_conta_anterior(client, monkeypatch):
+    sent = []
+    monkeypatch.setattr("app.auth.router.send_email", lambda to, subject, body: sent.append(body))
     criado = client.post("/clientes", json={"nome": "Cliente A", "telefone": "(11) 99999-2222"}).json()
     assert criado["nome"] == "Cliente A"
     client.post("/auth/register", json={"nome": "Consultora B", "email": "b@example.com", "senha": "SenhaSegura1", "confirmar_senha": "SenhaSegura1"})
+    token = sent[0].split("token=", 1)[1]
+    client.get("/auth/verify-email", params={"token": token})
     assert client.post("/auth/login", json={"email": "b@example.com", "senha": "SenhaSegura1"}).status_code == 200
     assert client.get("/clientes").json() == []
     assert client.get(f"/clientes/{criado['id']}").status_code == 404
+
+
+def test_conta_nao_verificada_nao_entra_e_token_e_de_uso_unico(client, monkeypatch):
+    sent = []
+    monkeypatch.setattr("app.auth.router.send_email", lambda to, subject, body: sent.append(body))
+    client.cookies.clear()
+    client.post("/auth/register", json={"nome": "Pendente", "email": "pendente@example.com", "senha": "SenhaSegura1", "confirmar_senha": "SenhaSegura1"})
+    assert client.post("/auth/login", json={"email": "pendente@example.com", "senha": "SenhaSegura1"}).status_code == 403
+    token = sent[0].split("token=", 1)[1]
+    assert client.get("/auth/verify-email", params={"token": token}).status_code == 200
+    assert client.get("/auth/verify-email", params={"token": token}).status_code == 400
+    assert client.post("/auth/login", json={"email": "pendente@example.com", "senha": "SenhaSegura1"}).status_code == 200
+
+
+def test_recuperacao_redefine_senha_e_invalida_sessoes(client, monkeypatch):
+    sent = []
+    monkeypatch.setattr("app.auth.router.send_email", lambda to, subject, body: sent.append(body))
+    response = client.post("/auth/forgot-password", json={"email": "teste@example.com"})
+    assert response.status_code == 200
+    token = sent[0].split("token=", 1)[1]
+    assert client.post("/auth/reset-password", json={"token": token, "senha": "NovaSenha1", "confirmar_senha": "NovaSenha1"}).status_code == 200
+    assert client.get("/auth/me").status_code == 401
+    assert client.post("/auth/reset-password", json={"token": token, "senha": "NovaSenha1", "confirmar_senha": "NovaSenha1"}).status_code == 400

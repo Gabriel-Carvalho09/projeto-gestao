@@ -27,7 +27,7 @@ def client():
     with TestClient(app) as test_client:
         auth_router._attempts.clear()
         with Session(engine) as session:
-            session.add(auth_models.Usuario(nome="Consultora de teste", email="teste@example.com", senha_hash=password_hasher.hash("senha-segura"), ativo=True))
+            session.add(auth_models.Usuario(nome="Consultora de teste", email="teste@example.com", senha_hash=password_hasher.hash("senha-segura"), ativo=True, email_verificado=True))
             session.commit()
         login = test_client.post("/auth/login", json={"email": "teste@example.com", "senha": "senha-segura"})
         assert login.status_code == 200
