@@ -29,6 +29,7 @@ def criar_venda(db: Session, dados: VendaCreate) -> Venda:
     venda = Venda(
         cliente_id=dados.cliente_id,
         data_venda=dados.data_venda,
+        vencimento=dados.vencimento,
         desconto_total=desconto,
         valor_total=valor_total,
         custo_total=custo_total,

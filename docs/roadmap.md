@@ -16,6 +16,12 @@
 
 Limitação: ainda não há autenticação nem tabela de consultoras. O módulo não aceita identificadores de conta enviados pelo frontend; usa telefone único no ambiente local e deve receber somente dados fictícios. A associação por consultora será ativada na etapa de identidade.
 
+## Etapa 4 — Financeiro — concluída
+
+- Contas a receber, pagamentos parciais, vencimentos e situações de pagamento.
+- Despesas operacionais com cadastro, listagem, edição, exclusão e filtros.
+- Resumo financeiro por período, sem duplicar custos dos itens das vendas.
+
 ## Próximas etapas
 
 1. **Identidade e consultoras**: autenticação, autorização e escopo de dados por consultora.
