@@ -24,6 +24,13 @@ CPF, RG e endereço não fazem parte desta etapa.
 - O saldo a receber é o saldo atual das vendas incluídas no período, mesmo que o pagamento tenha ocorrido fora dele.
 - Descontos são distribuídos proporcionalmente entre os itens nas agregações por marca e produto.
 
+## Edição e exclusão
+
+- Clientes sem vendas podem ser excluídos; clientes com vendas são preservados e a exclusão retorna `409`.
+- Vendas podem ser editadas com recálculo de subtotal, desconto, custo e lucro. O novo total não pode ficar abaixo do valor já recebido.
+- Vendas sem pagamentos podem ser excluídas. Vendas com pagamentos retornam `409` e exigem estorno explícito, que ainda não existe nesta etapa.
+- Despesas podem ser editadas e excluídas; o resumo financeiro é recalculado nas consultas seguintes.
+
 ## Limitação atual
 
 Autenticação, histórico, auditoria e escopo efetivo por consultora serão implementados na etapa de identidade. Até lá, o ambiente local deve usar somente dados fictícios e não aceita IDs arbitrários de conta enviados pelo frontend.

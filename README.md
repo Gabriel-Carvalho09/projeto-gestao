@@ -60,6 +60,7 @@ Despesas podem ser cadastradas sem categoria; categorias antigas continuam armaz
 ## Documentação
 
 - [Dashboard](docs/dashboard.md)
+- [Edição e exclusão](docs/edicao-exclusao.md)
 
 - [Módulo de clientes](docs/clientes.md)
 - [Módulo de vendas](docs/vendas.md)

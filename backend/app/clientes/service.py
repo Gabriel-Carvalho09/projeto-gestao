@@ -1,10 +1,11 @@
 import re
 
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.clientes.models import Cliente
+from app.vendas.models import Venda
 
 
 def normalizar_telefone(valor: str) -> str:
@@ -64,3 +65,10 @@ def atualizar_cliente(db: Session, cliente: Cliente, dados: dict) -> Cliente:
         raise
     db.refresh(cliente)
     return cliente
+
+
+def excluir_cliente(db: Session, cliente: Cliente) -> None:
+    if (db.scalar(select(func.count(Venda.id)).where(Venda.cliente_id == cliente.id)) or 0) > 0:
+        raise ValueError("Este cliente possui vendas registradas e não pode ser excluído.")
+    db.delete(cliente)
+    db.commit()
