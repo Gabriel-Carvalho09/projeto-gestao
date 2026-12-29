@@ -18,6 +18,8 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-gestao}:${POSTGRES_PASSWORD:-gestao_dev}@db:5432/${POSTGRES_DB:-gestao}
       CORS_ORIGINS: '["http://localhost:5173"]'
+      SESSION_EXPIRE_HOURS: 12
+      COOKIE_SECURE: "false"
     volumes: [./backend:/app]
     ports: ["8000:8000"]
     depends_on:

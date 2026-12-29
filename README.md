@@ -68,6 +68,7 @@ Despesas podem ser cadastradas sem categoria; categorias antigas continuam armaz
 - [Regras de negócio](docs/regras-de-negocio.md)
 - [Modelo de dados](docs/modelo-de-dados.md)
 - [Roadmap](docs/roadmap.md)
+- [Autenticação e isolamento](docs/autenticacao.md)
 
 ## Limitações
 
@@ -80,4 +81,4 @@ docker compose logs -f frontend
 
 Execute esses comandos na raiz `projeto-gestao`, na branch `feat/dashboard`. Se o navegador mantiver a tela antiga, use `Ctrl+F5` ou uma janela anônima.
 
-Ainda não há autenticação nem tabela de consultoras. Portanto, não existe isolamento real por conta nesta etapa: o backend não aceita `consultora_id` livre do navegador e o ambiente local deve usar somente dados fictícios. Produtos, estoque, vendas, pagamentos, financeiro e planos pagos estão fora do escopo.
+A autenticação local e o isolamento por consultora estão implementados na etapa 7. Consulte [docs/autenticacao.md](docs/autenticacao.md) para criar a primeira conta e associar dados legados. Produtos, estoque, metas/projeções e planos pagos continuam fora do escopo desta branch.

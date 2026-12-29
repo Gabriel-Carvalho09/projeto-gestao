@@ -23,7 +23,8 @@ def normalizar_telefone(valor: str) -> str:
     return f"+55{digits}"
 
 
-def criar_cliente(db: Session, dados: dict) -> Cliente:
+def criar_cliente(db: Session, dados: dict, consultora_id: int) -> Cliente:
+    dados["consultora_id"] = consultora_id
     cliente = Cliente(**dados)
     db.add(cliente)
     try:
@@ -37,8 +38,8 @@ def criar_cliente(db: Session, dados: dict) -> Cliente:
     return cliente
 
 
-def listar_clientes(db: Session, busca: str | None = None) -> list[Cliente]:
-    query = select(Cliente).order_by(Cliente.nome)
+def listar_clientes(db: Session, busca: str | None = None, consultora_id: int | None = None) -> list[Cliente]:
+    query = select(Cliente).where(Cliente.consultora_id == consultora_id).order_by(Cliente.nome)
     if busca and busca.strip():
         termo = busca.strip()
         digits = re.sub(r"\D", "", termo)
@@ -49,8 +50,8 @@ def listar_clientes(db: Session, busca: str | None = None) -> list[Cliente]:
     return list(db.scalars(query).all())
 
 
-def obter_cliente(db: Session, cliente_id: int) -> Cliente | None:
-    return db.get(Cliente, cliente_id)
+def obter_cliente(db: Session, cliente_id: int, consultora_id: int | None = None) -> Cliente | None:
+    return db.scalar(select(Cliente).where(Cliente.id == cliente_id, Cliente.consultora_id == consultora_id))
 
 
 def atualizar_cliente(db: Session, cliente: Cliente, dados: dict) -> Cliente:

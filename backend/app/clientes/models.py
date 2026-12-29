@@ -1,6 +1,6 @@
 from datetime import date, datetime
 
-from sqlalchemy import Date, DateTime, String, Text, UniqueConstraint, func
+from sqlalchemy import Date, DateTime, ForeignKey, String, Text, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db import Base
@@ -8,9 +8,10 @@ from app.db import Base
 
 class Cliente(Base):
     __tablename__ = "clientes"
-    __table_args__ = (UniqueConstraint("telefone", name="uq_clientes_telefone"),)
+    __table_args__ = (UniqueConstraint("consultora_id", "telefone", name="uq_clientes_consultora_telefone"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
+    consultora_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id", ondelete="RESTRICT"), nullable=True, index=True)
     nome: Mapped[str] = mapped_column(String(160), nullable=False)
     telefone: Mapped[str] = mapped_column(String(14), nullable=False)
     data_nascimento: Mapped[date | None] = mapped_column(Date, nullable=True)

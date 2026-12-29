@@ -38,11 +38,11 @@ def periodo_anterior(inicio: date, fim: date) -> tuple[date, date]:
     return anterior_fim - timedelta(days=dias - 1), anterior_fim
 
 
-def _vendas(db: Session, inicio: date, fim: date) -> list[Venda]:
+def _vendas(db: Session, inicio: date, fim: date, consultora_id: int) -> list[Venda]:
     query = (
         select(Venda)
         .options(selectinload(Venda.itens))
-        .where(Venda.data_venda >= inicio, Venda.data_venda <= fim)
+        .where(Venda.data_venda >= inicio, Venda.data_venda <= fim, Venda.consultora_id == consultora_id)
         .order_by(Venda.data_venda.desc(), Venda.id.desc())
     )
     return list(db.scalars(query).all())
@@ -64,8 +64,8 @@ def _pagamentos_por_venda(db: Session, venda_ids: list[int], inicio: date, fim: 
     return ({venda_id: moeda(total) for venda_id, total in todos}, {venda_id: moeda(total) for venda_id, total in no_periodo})
 
 
-def _calcular(db: Session, inicio: date, fim: date, incluir_detalhes: bool = True) -> dict:
-    vendas = _vendas(db, inicio, fim)
+def _calcular(db: Session, inicio: date, fim: date, consultora_id: int, incluir_detalhes: bool = True) -> dict:
+    vendas = _vendas(db, inicio, fim, consultora_id)
     ids = [v.id for v in vendas]
     pagos, recebidos_periodo = _pagamentos_por_venda(db, ids, inicio, fim)
     total_vendido = moeda(sum((v.valor_total for v in vendas), Decimal("0")))
@@ -73,7 +73,7 @@ def _calcular(db: Session, inicio: date, fim: date, incluir_detalhes: bool = Tru
     lucro = moeda(sum((v.lucro_bruto for v in vendas), Decimal("0")))
     recebido = moeda(sum(recebidos_periodo.values(), Decimal("0")))
     saldo = moeda(sum((moeda(v.valor_total - pagos.get(v.id, Decimal("0"))) for v in vendas), Decimal("0")))
-    despesas = db.scalars(select(Despesa).where(Despesa.data_despesa >= inicio, Despesa.data_despesa <= fim)).all()
+    despesas = db.scalars(select(Despesa).where(Despesa.data_despesa >= inicio, Despesa.data_despesa <= fim, Despesa.consultora_id == consultora_id)).all()
     total_despesas = moeda(sum((d.valor for d in despesas), Decimal("0")))
     base = {
         "total_vendido": total_vendido, "quantidade_vendas": len(vendas),
@@ -85,7 +85,7 @@ def _calcular(db: Session, inicio: date, fim: date, incluir_detalhes: bool = Tru
     if not incluir_detalhes:
         return base
 
-    clientes = {c.id: c for c in db.scalars(select(Cliente).where(Cliente.id.in_([v.cliente_id for v in vendas]))).all()}
+    clientes = {c.id: c for c in db.scalars(select(Cliente).where(Cliente.id.in_([v.cliente_id for v in vendas]), Cliente.consultora_id == consultora_id)).all()}
     por_dia: dict[str, tuple[Decimal, Decimal]] = {}
     por_marca: dict[str, tuple[Decimal, int]] = {}
     produtos: dict[tuple[str, str], tuple[int, Decimal]] = {}
@@ -114,17 +114,17 @@ def _calcular(db: Session, inicio: date, fim: date, incluir_detalhes: bool = Tru
         "vendas_recentes": [{"id": v.id, "cliente_id": v.cliente_id, "cliente_nome": clientes.get(v.cliente_id).nome if clientes.get(v.cliente_id) else "Cliente", "data_venda": v.data_venda, "valor_total": v.valor_total, "situacao_pagamento": situacao(v, pagos.get(v.id, Decimal("0")))} for v in vendas[:10]],
     })
     mes = inicio.month
-    base["aniversariantes"] = [{"id": c.id, "nome": c.nome, "telefone": c.telefone, "dia": c.data_nascimento.day} for c in db.scalars(select(Cliente).where(Cliente.data_nascimento.is_not(None))).all() if c.data_nascimento and c.data_nascimento.month == mes]
+    base["aniversariantes"] = [{"id": c.id, "nome": c.nome, "telefone": c.telefone, "dia": c.data_nascimento.day} for c in db.scalars(select(Cliente).where(Cliente.data_nascimento.is_not(None), Cliente.consultora_id == consultora_id)).all() if c.data_nascimento and c.data_nascimento.month == mes]
     base["aniversariantes"].sort(key=lambda item: item["dia"])
     return base
 
 
-def dashboard_resumo(db: Session, inicio: date | None, fim: date | None) -> DashboardResumo:
+def dashboard_resumo(db: Session, inicio: date | None, fim: date | None, consultora_id: int) -> DashboardResumo:
     inicio, fim = resolver_periodo(inicio, fim)
     anterior_inicio, anterior_fim = periodo_anterior(inicio, fim)
-    atual = _calcular(db, inicio, fim)
-    anterior = _calcular(db, anterior_inicio, anterior_fim, incluir_detalhes=False)
-    clientes = db.scalar(select(func.count(Cliente.id))) or 0
+    atual = _calcular(db, inicio, fim, consultora_id)
+    anterior = _calcular(db, anterior_inicio, anterior_fim, consultora_id, incluir_detalhes=False)
+    clientes = db.scalar(select(func.count(Cliente.id)).where(Cliente.consultora_id == consultora_id)) or 0
     atual.update({"data_inicio": inicio, "data_fim": fim, "periodo_anterior_inicio": anterior_inicio, "periodo_anterior_fim": anterior_fim, "quantidade_clientes": clientes,
                   "comparacao_anterior": {k: anterior[k] for k in ("total_vendido", "lucro_bruto", "despesas_operacionais", "total_recebido")}})
     return DashboardResumo.model_validate(atual)
