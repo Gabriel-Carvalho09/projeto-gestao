@@ -1,10 +1,11 @@
 from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.auth.models import Sessao, Usuario
-from app.auth.schemas import LoginRequest, UsuarioRead
+from app.auth.schemas import LoginRequest, RegisterRequest, UsuarioRead
 from app.auth.security import create_session, current_session, get_current_user, hash_token, normalize_email, password_hasher, require_csrf, verify_password
 from app.config import settings
 from app.db import get_db
@@ -33,6 +34,31 @@ def login(payload: LoginRequest, request: Request, response: Response, db: Sessi
     _, raw_session, raw_csrf = create_session(db, user)
     response.set_cookie(settings.session_cookie_name, raw_session, httponly=True, secure=settings.cookie_secure, samesite="lax", max_age=settings.session_expire_hours * 3600, path="/")
     response.set_cookie(settings.csrf_cookie_name, raw_csrf, httponly=False, secure=settings.cookie_secure, samesite="lax", max_age=settings.session_expire_hours * 3600, path="/")
+    return user
+
+
+@router.post("/register", response_model=UsuarioRead, status_code=status.HTTP_201_CREATED)
+def register(payload: RegisterRequest, request: Request, db: Session = Depends(get_db)) -> Usuario:
+    key = f"register:{request.client.host if request.client else 'unknown'}:{normalize_email(str(payload.email))}"
+    if _limited(key):
+        raise HTTPException(status_code=429, detail="Tente novamente mais tarde.")
+    _attempts.setdefault(key, []).append(datetime.now(timezone.utc).timestamp())
+    if payload.senha != payload.confirmar_senha:
+        raise HTTPException(status_code=422, detail="As senhas não coincidem.")
+    if not any(char.isupper() for char in payload.senha) or not any(char.islower() for char in payload.senha) or not any(char.isdigit() for char in payload.senha):
+        raise HTTPException(status_code=422, detail="A senha deve ter ao menos 10 caracteres, incluindo maiúscula, minúscula e número.")
+    email = normalize_email(str(payload.email))
+    if db.scalar(select(Usuario).where(Usuario.email == email)):
+        raise HTTPException(status_code=409, detail="Já existe uma conta com este e-mail.")
+    user = Usuario(nome=payload.nome, email=email, senha_hash=password_hasher.hash(payload.senha), ativo=True)
+    db.add(user)
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="Já existe uma conta com este e-mail.") from exc
+    db.refresh(user)
+    _attempts.pop(key, None)
     return user
 
 
