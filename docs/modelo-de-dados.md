@@ -21,6 +21,10 @@ A migração `backend/migrations/versions/0002_vendas.py` cria as duas tabelas, 
 A migração `backend/migrations/versions/0001_clientes.py` cria a tabela e a restrição de unicidade.
 A migração `backend/migrations/versions/0003_data_nascimento_cliente.py` adiciona a data de nascimento sem alterar ou apagar dados existentes.
 
+## Financeiro
+
+`vendas.vencimento` é opcional. `pagamentos` guarda venda, valor, data efetiva, forma, observações e chave de idempotência. `despesas` guarda descrição, categoria, valor e data efetiva. Todos os valores monetários usam `NUMERIC(12,2)`.
+
 ## Relacionamentos e isolamento
 
 O desenho futuro é `consultoras 1:N clientes`. Autenticação e tabela de consultoras ainda não foram implementadas; por isso, o módulo não recebe `consultora_id` livre do navegador. O escopo por consultora será aplicado no backend quando a identidade for criada.

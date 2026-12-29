@@ -10,6 +10,13 @@
 
 CPF, RG e endereço não fazem parte desta etapa.
 
+## Financeiro
+
+- `saldo_pendente = valor_total - soma dos pagamentos`; pagamentos são positivos e não podem superar o saldo.
+- Venda sem pagamento é pendente; com pagamento parcial é parcialmente paga; saldo zero é paga; saldo positivo vencido é atrasada.
+- O resumo usa data da venda para resultado e custos, data do pagamento para recebimentos e data da despesa para saídas.
+- Custos dos produtos já registrados nos itens não entram novamente como despesas. Sem pagamentos de compras/estoque, o fluxo de caixa é parcial.
+
 ## Limitação atual
 
 Autenticação, histórico, auditoria e escopo efetivo por consultora serão implementados na etapa de identidade. Até lá, o ambiente local deve usar somente dados fictícios e não aceita IDs arbitrários de conta enviados pelo frontend.

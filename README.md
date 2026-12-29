@@ -51,6 +51,12 @@ Os testes usam banco SQLite isolado e dados fictícios; cobrem clientes e vendas
 
 Antes do piloto final, a branch `feat/frontend-ui` será dedicada à experiência visual do frontend: menu lateral, navegação consistente, dashboard com cards e gráficos, página inicial personalizada, aniversariantes do mês, tabelas com filtros e paginação, formulários acessíveis, responsividade mobile, identidade visual consistente, estados de carregamento/sucesso/erro e melhorias de acessibilidade. O redesign não faz parte desta branch.
 
+## Financeiro
+
+O módulo financeiro está disponível na aba Financeiro. Consulte [docs/financeiro.md](docs/financeiro.md) para endpoints, fórmulas e fluxo de teste. A migração `0004_financeiro` é aditiva e preserva vendas existentes.
+
+Despesas podem ser cadastradas sem categoria; categorias antigas continuam armazenadas.
+
 ## Documentação
 
 - [Módulo de clientes](docs/clientes.md)

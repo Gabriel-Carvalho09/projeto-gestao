@@ -67,6 +67,8 @@ def test_rejeitar_telefone_duplicado(client):
 def test_rejeitar_dados_invalidos(client):
     response = client.post("/clientes", json=dados(nome="A", telefone="123"))
     assert response.status_code == 422
+    assert isinstance(response.json()["detail"], list)
+    assert response.json()["detail"][0]["loc"][-1] in {"nome", "telefone"}
 
 
 def test_consultar_cliente_inexistente(client):
