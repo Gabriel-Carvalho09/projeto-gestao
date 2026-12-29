@@ -69,6 +69,7 @@ Despesas podem ser cadastradas sem categoria; categorias antigas continuam armaz
 - [Modelo de dados](docs/modelo-de-dados.md)
 - [Descontos e pagamentos](docs/descontos.md)
 - [E-mail e Google](docs/email-e-google.md)
+- [Envio SMTP](docs/email-smtp.md)
 - [Roadmap](docs/roadmap.md)
 - [Autenticação e isolamento](docs/autenticacao.md)
 

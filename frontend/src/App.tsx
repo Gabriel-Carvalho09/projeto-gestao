@@ -55,7 +55,7 @@ function Finance({ onMessage }: { onMessage: (message: string, error?: boolean) 
 
 export function App() {
   const [user, setUser] = useState<{ nome: string } | null>(null); const [checking, setChecking] = useState(true); const [registering, setRegistering] = useState(false); const [forgot, setForgot] = useState(false); const [registerMessage, setRegisterMessage] = useState("");
-  const verificationToken = new URLSearchParams(window.location.search).get("token");
+  const verificationToken = new URLSearchParams(window.location.hash.replace(/^#/, "")).get("token");
   useEffect(() => { apiFetch(`${API}/auth/me`).then(response => response.ok ? response.json() : null).then(setUser).finally(() => setChecking(false)); }, []);
   if (window.location.pathname === "/confirmar-email" && verificationToken) return <VerifyEmail token={verificationToken} />;
   if (window.location.pathname === "/redefinir-senha" && verificationToken) return <ResetPassword token={verificationToken} />;
@@ -84,13 +84,13 @@ function ForgotPassword({ onBack }: { onBack: () => void }) {
 
 function VerifyEmail({ token }: { token: string }) {
   const [message, setMessage] = useState("Confirmando seu e-mail..."); const [ok, setOk] = useState(false);
-  useEffect(() => { apiFetch(`${API}/auth/verify-email?token=${encodeURIComponent(token)}`).then(async response => { setMessage((await (response.ok ? response.json() : { message: await apiError(response) })).message); setOk(response.ok); }); }, [token]);
+  useEffect(() => { apiFetch(`${API}/auth/verify-email`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token }) }).then(async response => { setMessage((await (response.ok ? response.json() : { message: await apiError(response) })).message); setOk(response.ok); window.history.replaceState({}, "", "/confirmar-email"); }); }, [token]);
   return <main className="page login-page"><section className="card login-card"><p className="eyebrow">PROJETO GESTÃO</p><h1>{ok ? "E-mail confirmado" : "Confirmação de e-mail"}</h1><p className={`message ${ok ? "success" : "error"}`}>{message}</p><a className="button primary" href="/">Voltar para entrar</a></section></main>;
 }
 
 function ResetPassword({ token }: { token: string }) {
   const [senha, setSenha] = useState(""); const [confirmar, setConfirmar] = useState(""); const [message, setMessage] = useState(""); const [loading, setLoading] = useState(false);
-  async function submit(event: FormEvent) { event.preventDefault(); if (senha !== confirmar) { setMessage("As senhas não coincidem."); return; } setLoading(true); const response = await apiFetch(`${API}/auth/reset-password`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token, senha, confirmar_senha: confirmar }) }); setMessage(response.ok ? (await response.json()).message : await apiError(response)); setLoading(false); }
+  async function submit(event: FormEvent) { event.preventDefault(); if (senha !== confirmar) { setMessage("As senhas não coincidem."); return; } setLoading(true); const response = await apiFetch(`${API}/auth/reset-password`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token, senha, confirmar_senha: confirmar }) }); setMessage(response.ok ? (await response.json()).message : await apiError(response)); window.history.replaceState({}, "", "/redefinir-senha"); setLoading(false); }
   return <main className="page login-page"><section className="card login-card"><p className="eyebrow">PROJETO GESTÃO</p><h1>Redefinir senha</h1>{message && <p className="message" role="status">{message}</p>}<form onSubmit={submit}><label>Nova senha<input required minLength={10} type="password" value={senha} onChange={e => setSenha(e.target.value)} /></label><label>Confirmar senha<input required minLength={10} type="password" value={confirmar} onChange={e => setConfirmar(e.target.value)} /></label><button className="button primary" disabled={loading}>{loading ? "Salvando..." : "Redefinir senha"}</button></form><a className="link-button register-back" href="/">Voltar para entrar</a></section></main>;
 }
 

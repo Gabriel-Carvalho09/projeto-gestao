@@ -38,6 +38,10 @@ class EmailRequest(BaseModel):
     email: EmailStr
 
 
+class TokenRequest(BaseModel):
+    token: str = Field(min_length=20)
+
+
 class ResetPasswordRequest(BaseModel):
     token: str = Field(min_length=20)
     senha: str = Field(min_length=10, max_length=256)

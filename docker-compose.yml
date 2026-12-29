@@ -18,13 +18,19 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-gestao}:${POSTGRES_PASSWORD:-gestao_dev}@db:5432/${POSTGRES_DB:-gestao}
       CORS_ORIGINS: '["http://localhost:5173"]'
+      APP_ENV: ${APP_ENV:-development}
+      APP_BASE_URL: ${APP_BASE_URL:-http://localhost:5173}
+      EMAIL_ENABLED: ${EMAIL_ENABLED:-false}
+      SMTP_HOST: ${SMTP_HOST:-mailpit}
+      SMTP_PORT: ${SMTP_PORT:-1025}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_USE_TLS: ${SMTP_USE_TLS:-false}
+      SMTP_USE_SSL: ${SMTP_USE_SSL:-false}
+      EMAIL_FROM: ${EMAIL_FROM:-no-reply@projetogestao.local}
+      EMAIL_FROM_NAME: ${EMAIL_FROM_NAME:-Projeto Gestão}
       SESSION_EXPIRE_HOURS: 12
       COOKIE_SECURE: "false"
-      FRONTEND_URL: http://localhost:5173
-      MAIL_ENABLED: "true"
-      MAIL_HOST: mailpit
-      MAIL_PORT: 1025
-      MAIL_FROM: no-reply@projetogestao.local
     volumes: [./backend:/app]
     ports: ["8000:8000"]
     depends_on:
@@ -42,6 +48,7 @@ services:
   mailpit:
     image: axllent/mailpit:latest
     ports: ["8025:8025", "1025:1025"]
+    profiles: ["mailpit"]
 volumes:
   postgres_data:
   frontend_node_modules:

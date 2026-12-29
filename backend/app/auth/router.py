@@ -5,9 +5,9 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.auth.email import send_email
+from app.auth.email import EmailDeliveryError, confirmation_body, recovery_body, send_email
 from app.auth.models import Sessao, TokenAutenticacao, Usuario
-from app.auth.schemas import EmailRequest, LoginRequest, RegisterRequest, ResetPasswordRequest, UsuarioRead
+from app.auth.schemas import EmailRequest, LoginRequest, RegisterRequest, ResetPasswordRequest, TokenRequest, UsuarioRead
 from app.auth.security import create_one_time_token, create_session, current_session, get_current_user, hash_token, normalize_email, password_hasher, require_csrf, verify_password
 from app.config import settings
 from app.db import get_db
@@ -64,7 +64,10 @@ def register(payload: RegisterRequest, request: Request, db: Session = Depends(g
     db.refresh(user)
     raw_token = create_one_time_token(db, user, "confirmacao_email", 24)
     db.commit()
-    send_email(user.email, "Confirme seu e-mail - Projeto Gestão", f"Confirme sua conta: {settings.frontend_url}/confirmar-email?token={quote(raw_token)}")
+    try:
+        send_email(user.email, "Confirme seu e-mail - Projeto Gestão", confirmation_body(f"{settings.app_base_url}/confirmar-email#token={quote(raw_token)}"))
+    except EmailDeliveryError:
+        raise HTTPException(status_code=503, detail="Não foi possível enviar o e-mail de confirmação. Tente novamente mais tarde.") from None
     _attempts.pop(key, None)
     return user
 
@@ -84,6 +87,11 @@ def verify_email(token: str, db: Session = Depends(get_db)) -> dict[str, str]:
     return {"message": "E-mail confirmado com sucesso."}
 
 
+@router.post("/verify-email", response_model=dict[str, str])
+def verify_email_post(payload: TokenRequest, db: Session = Depends(get_db)) -> dict[str, str]:
+    return verify_email(payload.token, db)
+
+
 @router.post("/resend-confirmation", response_model=dict[str, str])
 def resend_confirmation(payload: EmailRequest, request: Request, db: Session = Depends(get_db)) -> dict[str, str]:
     key = f"confirm:{request.client.host if request.client else 'unknown'}:{normalize_email(str(payload.email))}"
@@ -94,7 +102,10 @@ def resend_confirmation(payload: EmailRequest, request: Request, db: Session = D
     if user and not user.email_verificado:
         raw_token = create_one_time_token(db, user, "confirmacao_email", 24)
         db.commit()
-        send_email(user.email, "Confirme seu e-mail - Projeto Gestão", f"Confirme sua conta: {settings.frontend_url}/confirmar-email?token={quote(raw_token)}")
+        try:
+            send_email(user.email, "Confirme seu e-mail - Projeto Gestão", confirmation_body(f"{settings.app_base_url}/confirmar-email#token={quote(raw_token)}"))
+        except EmailDeliveryError:
+            raise HTTPException(status_code=503, detail="Não foi possível enviar o e-mail de confirmação. Tente novamente mais tarde.") from None
     return {"message": "Se houver uma conta pendente para este e-mail, enviaremos uma nova confirmação."}
 
 
@@ -108,7 +119,10 @@ def forgot_password(payload: EmailRequest, request: Request, db: Session = Depen
     if user:
         raw_token = create_one_time_token(db, user, "recuperacao_senha", 1)
         db.commit()
-        send_email(user.email, "Recuperação de senha - Projeto Gestão", f"Redefina sua senha: {settings.frontend_url}/redefinir-senha?token={quote(raw_token)}")
+        try:
+            send_email(user.email, "Recuperação de senha - Projeto Gestão", recovery_body(f"{settings.app_base_url}/redefinir-senha#token={quote(raw_token)}"))
+        except EmailDeliveryError:
+            raise HTTPException(status_code=503, detail="Não foi possível processar a recuperação agora. Tente novamente mais tarde.") from None
     return {"message": "Se houver uma conta para este e-mail, enviaremos instruções de recuperação."}
 
 
