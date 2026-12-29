@@ -15,13 +15,26 @@ def moeda(valor: Decimal) -> Decimal:
     return valor.quantize(CENTAVOS, rounding=ROUND_HALF_UP)
 
 
+def calcular_desconto(valor: Decimal, tipo: str, subtotal: Decimal) -> Decimal:
+    if tipo == "percentual":
+        if valor < 0 or valor > Decimal("100"):
+            raise ValueError("O desconto percentual deve estar entre 0 e 100%.")
+        return moeda(subtotal * valor / Decimal("100"))
+    if tipo != "valor":
+        raise ValueError("Tipo de desconto inválido.")
+    desconto = moeda(valor)
+    if desconto > subtotal:
+        raise ValueError("O desconto não pode ser superior ao subtotal da venda.")
+    return desconto
+
+
 def criar_venda(db: Session, dados: VendaCreate, consultora_id: int) -> Venda:
     cliente = db.scalar(select(Cliente).where(Cliente.id == dados.cliente_id, Cliente.consultora_id == consultora_id))
     if cliente is None:
         raise LookupError("Cliente não encontrado.")
 
     subtotal = moeda(sum((item.quantidade * item.preco_unitario for item in dados.itens), Decimal("0")))
-    desconto = moeda(dados.desconto_total)
+    desconto = calcular_desconto(dados.desconto_total, dados.tipo_desconto, subtotal)
     if desconto > subtotal:
         raise ValueError("O desconto não pode ser superior ao subtotal da venda.")
     custo_total = moeda(sum((item.quantidade * item.custo_unitario for item in dados.itens), Decimal("0")))
@@ -32,6 +45,7 @@ def criar_venda(db: Session, dados: VendaCreate, consultora_id: int) -> Venda:
         data_venda=dados.data_venda,
         vencimento=dados.vencimento,
         desconto_total=desconto,
+        tipo_desconto=dados.tipo_desconto,
         valor_total=valor_total,
         custo_total=custo_total,
         lucro_bruto=moeda(valor_total - custo_total),
@@ -63,7 +77,7 @@ def atualizar_venda(db: Session, venda: Venda, dados: VendaUpdate, consultora_id
     if db.scalar(select(Cliente).where(Cliente.id == dados.cliente_id, Cliente.consultora_id == consultora_id)) is None:
         raise LookupError("Cliente não encontrado.")
     subtotal = moeda(sum((item.quantidade * item.preco_unitario for item in dados.itens), Decimal("0")))
-    desconto = moeda(dados.desconto_total)
+    desconto = calcular_desconto(dados.desconto_total, dados.tipo_desconto, subtotal)
     if desconto > subtotal:
         raise ValueError("O desconto não pode ser superior ao subtotal da venda.")
     custo_total = moeda(sum((item.quantidade * item.custo_unitario for item in dados.itens), Decimal("0")))
@@ -75,6 +89,7 @@ def atualizar_venda(db: Session, venda: Venda, dados: VendaUpdate, consultora_id
     venda.data_venda = dados.data_venda
     venda.vencimento = dados.vencimento
     venda.desconto_total = desconto
+    venda.tipo_desconto = dados.tipo_desconto
     venda.valor_total = valor_total
     venda.custo_total = custo_total
     venda.lucro_bruto = moeda(valor_total - custo_total)

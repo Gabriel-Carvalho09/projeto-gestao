@@ -67,6 +67,7 @@ Despesas podem ser cadastradas sem categoria; categorias antigas continuam armaz
 - [Arquitetura](docs/arquitetura.md)
 - [Regras de negócio](docs/regras-de-negocio.md)
 - [Modelo de dados](docs/modelo-de-dados.md)
+- [Descontos e pagamentos](docs/descontos.md)
 - [Roadmap](docs/roadmap.md)
 - [Autenticação e isolamento](docs/autenticacao.md)
 
