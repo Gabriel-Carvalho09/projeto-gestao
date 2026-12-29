@@ -14,4 +14,11 @@ CPF, RG e endereço não fazem parte desta etapa.
 
 Autenticação, histórico, auditoria e escopo efetivo por consultora serão implementados na etapa de identidade. Até lá, o ambiente local deve usar somente dados fictícios e não aceita IDs arbitrários de conta enviados pelo frontend.
 
-As regras de produtos, vendas, estoque e finanças permanecem para as próximas etapas.
+## Vendas
+
+- Uma venda pertence a um cliente existente e possui pelo menos um item.
+- Nome do produto e marca são informados diretamente na venda; Natura e Demillus são sugestões, sem catálogo ou estoque.
+- Quantidade deve ser positiva. Custo e preço unitários não podem ser negativos.
+- `subtotal = soma(quantidade × preço unitário)`; `valor_total = subtotal - desconto`.
+- O desconto não pode superar o subtotal; `custo_total = soma(quantidade × custo unitário)` e `lucro_bruto = valor_total - custo_total`.
+- Venda e itens são persistidos em uma única transação.

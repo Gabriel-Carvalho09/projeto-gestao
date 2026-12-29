@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from app.db import Base, get_db
 from app.main import app
 from app.clientes import models  # noqa: F401
+from app.vendas import models as vendas_models  # noqa: F401
 
 
 @pytest.fixture()

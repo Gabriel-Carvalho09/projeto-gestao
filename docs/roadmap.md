@@ -20,7 +20,7 @@ Limitação: ainda não há autenticação nem tabela de consultoras. O módulo 
 
 1. **Identidade e consultoras**: autenticação, autorização e escopo de dados por consultora.
 2. **Catálogo**: marcas, produtos e preços.
-3. **Vendas e pedidos**: carrinho, itens, status e formas de pagamento.
+3. **Vendas e pedidos — concluída nesta etapa**: venda com cliente, data, itens, desconto, custo, preço e lucro bruto; histórico, detalhes e filtros.
 4. **Estoque**: entradas, saídas e ajustes com histórico.
 5. **Financeiro**: contas a receber, despesas e fluxo de caixa.
 6. **Relatórios e operação**: dashboard, filtros e exportações.

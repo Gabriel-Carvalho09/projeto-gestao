@@ -6,7 +6,13 @@ O esquema combina o que já foi implementado com o desenho das próximas etapas.
 
 - `consultoras`: conta/tenant da operação.
 - `clientes`: dados de contato, pertencentes a uma consultora quando a identidade existir.
-- `marcas`, `produtos`, `vendas`, `venda_itens`, `movimentacoes_estoque` e `contas_financeiras`: próximas etapas.
+- `marcas`, `produtos`, `movimentacoes_estoque` e `contas_financeiras`: próximas etapas; `vendas` e `venda_itens` foram implementadas nesta etapa.
+
+## Vendas implementadas
+
+`vendas` possui `id`, `cliente_id`, `data_venda`, `desconto_total`, `valor_total`, `custo_total`, `lucro_bruto`, `observacoes` e `criado_em`. `venda_itens` possui `id`, `venda_id`, `nome_produto`, `marca`, `quantidade`, `custo_unitario` e `preco_unitario`. Valores monetários usam `NUMERIC(12, 2)` e `Decimal`; custos e preços são copiados para cada item para preservar o histórico.
+
+A migração `backend/migrations/versions/0002_vendas.py` cria as duas tabelas, índices e relacionamentos.
 
 ## Clientes implementados
 
