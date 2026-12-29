@@ -1,0 +1,13 @@
+:root { font-family: Inter, system-ui, sans-serif; color: #17202a; background: #f5f1eb; }
+* { box-sizing: border-box; }
+body { margin: 0; }
+.page { min-height: 100vh; display: grid; place-items: center; padding: 24px; }
+.card { width: min(640px, 100%); background: #fff; border-radius: 20px; padding: 48px; box-shadow: 0 18px 50px rgba(52, 39, 26, .1); }
+.eyebrow { color: #a04a2f; font-size: 12px; font-weight: 800; letter-spacing: .16em; margin: 0 0 18px; }
+h1 { font-size: clamp(30px, 6vw, 52px); line-height: 1.05; margin: 0 0 18px; }
+.description { color: #59636d; font-size: 18px; line-height: 1.6; }
+.status { display: inline-flex; gap: 9px; align-items: center; margin-top: 22px; padding: 10px 14px; border-radius: 999px; font-weight: 700; }
+.online { color: #176b42; background: #e7f6ed; }
+.offline { color: #9a2f2f; background: #fdeaea; }
+.checking { color: #735c1b; background: #fff5d7; }
+
