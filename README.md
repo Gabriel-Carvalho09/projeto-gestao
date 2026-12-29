@@ -4,7 +4,7 @@ Sistema de gestão comercial para consultoras de venda direta, inicialmente com 
 
 ## Status
 
-A etapa de clientes está implementada: cadastro, consulta, edição, busca por nome/telefone, validação de telefone brasileiro, prevenção de duplicidade, migração e tela responsiva.
+A etapa de vendas está implementada: registro com vários itens, cálculo de subtotal, desconto, custo e lucro bruto, histórico, detalhes, filtros e migração. Clientes continuam disponíveis para cadastro, consulta e edição.
 
 ## Tecnologias e estrutura
 
@@ -12,6 +12,7 @@ Frontend: React, TypeScript e Vite. Backend: Python, FastAPI, SQLAlchemy e Alemb
 
 ```text
 backend/app/clientes/  # modelo, schemas, serviço e rotas de clientes
+backend/app/vendas/   # modelo, schemas, serviço e rotas de vendas
 backend/migrations/    # migrações Alembic
 backend/tests/         # testes da API
 frontend/src/          # tela React de clientes
@@ -33,7 +34,7 @@ Abra `http://localhost:5173`. A API e o Swagger ficam em `http://localhost:8000`
 docker compose exec backend alembic upgrade head
 ```
 
-O backend também pode ser iniciado sem Docker com Python 3.12+, PostgreSQL disponível, `pip install -r backend/requirements.txt` e `uvicorn app.main:app --app-dir backend --reload`. O frontend usa Node.js 22+ e `npm install; npm run dev` dentro de `frontend`.
+O serviço backend aplica automaticamente `alembic upgrade head` depois que o PostgreSQL passa no healthcheck e antes de iniciar a API. Sem Docker, execute também `alembic upgrade head` antes do `uvicorn`. O frontend usa Node.js 22+ e `npm install; npm run dev` dentro de `frontend`.
 
 ## Testes e build
 
@@ -44,11 +45,16 @@ cd ..\frontend
 npm run build
 ```
 
-Os testes usam banco SQLite isolado e dados fictícios; cobrem cadastro, listagem, consulta, edição, buscas, duplicidade, dados inválidos e inexistência.
+Os testes usam banco SQLite isolado e dados fictícios; cobrem clientes e vendas com vários itens, cálculos, filtros, validações e transação íntegra.
+
+## Próxima etapa planejada
+
+Antes do piloto final, a branch `feat/frontend-ui` será dedicada à experiência visual do frontend: menu lateral, navegação consistente, dashboard com cards e gráficos, página inicial personalizada, aniversariantes do mês, tabelas com filtros e paginação, formulários acessíveis, responsividade mobile, identidade visual consistente, estados de carregamento/sucesso/erro e melhorias de acessibilidade. O redesign não faz parte desta branch.
 
 ## Documentação
 
 - [Módulo de clientes](docs/clientes.md)
+- [Módulo de vendas](docs/vendas.md)
 - [Arquitetura](docs/arquitetura.md)
 - [Regras de negócio](docs/regras-de-negocio.md)
 - [Modelo de dados](docs/modelo-de-dados.md)

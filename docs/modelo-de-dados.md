@@ -6,13 +6,20 @@ O esquema combina o que já foi implementado com o desenho das próximas etapas.
 
 - `consultoras`: conta/tenant da operação.
 - `clientes`: dados de contato, pertencentes a uma consultora quando a identidade existir.
-- `marcas`, `produtos`, `vendas`, `venda_itens`, `movimentacoes_estoque` e `contas_financeiras`: próximas etapas.
+- `marcas`, `produtos`, `movimentacoes_estoque` e `contas_financeiras`: próximas etapas; `vendas` e `venda_itens` foram implementadas nesta etapa.
+
+## Vendas implementadas
+
+`vendas` possui `id`, `cliente_id`, `data_venda`, `desconto_total`, `valor_total`, `custo_total`, `lucro_bruto`, `observacoes` e `criado_em`. `venda_itens` possui `id`, `venda_id`, `nome_produto`, `marca`, `quantidade`, `custo_unitario` e `preco_unitario`. Valores monetários usam `NUMERIC(12, 2)` e `Decimal`; custos e preços são copiados para cada item para preservar o histórico.
+
+A migração `backend/migrations/versions/0002_vendas.py` cria as duas tabelas, índices e relacionamentos.
 
 ## Clientes implementados
 
-`clientes` possui `id`, `nome`, `telefone`, `observacoes`, `criado_em` e `atualizado_em`. Nome e telefone são obrigatórios. O telefone é normalizado em E.164 brasileiro (`+55...`) e único no ambiente atual. As datas usam timezone e preenchimento automático.
+`clientes` possui `id`, `nome`, `telefone`, `data_nascimento` opcional, `observacoes`, `criado_em` e `atualizado_em`. Nome e telefone são obrigatórios. O telefone é normalizado em E.164 brasileiro (`+55...`) e único no ambiente atual. `data_nascimento` usa `DATE` e não pode ser futura.
 
 A migração `backend/migrations/versions/0001_clientes.py` cria a tabela e a restrição de unicidade.
+A migração `backend/migrations/versions/0003_data_nascimento_cliente.py` adiciona a data de nascimento sem alterar ou apagar dados existentes.
 
 ## Relacionamentos e isolamento
 

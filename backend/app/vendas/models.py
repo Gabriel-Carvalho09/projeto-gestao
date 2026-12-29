@@ -1,0 +1,37 @@
+from datetime import date, datetime
+from decimal import Decimal
+
+from sqlalchemy import Date, DateTime, ForeignKey, Integer, Numeric, String, Text, func
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.db import Base
+
+
+class Venda(Base):
+    __tablename__ = "vendas"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    cliente_id: Mapped[int] = mapped_column(ForeignKey("clientes.id", ondelete="RESTRICT"), nullable=False, index=True)
+    data_venda: Mapped[date] = mapped_column(Date, nullable=False, index=True)
+    desconto_total: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False, default=Decimal("0.00"))
+    valor_total: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    custo_total: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    lucro_bruto: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    observacoes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+    itens: Mapped[list["ItemVenda"]] = relationship(back_populates="venda", cascade="all, delete-orphan", order_by="ItemVenda.id")
+
+
+class ItemVenda(Base):
+    __tablename__ = "venda_itens"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    venda_id: Mapped[int] = mapped_column(ForeignKey("vendas.id", ondelete="CASCADE"), nullable=False, index=True)
+    nome_produto: Mapped[str] = mapped_column(String(160), nullable=False)
+    marca: Mapped[str] = mapped_column(String(100), nullable=False)
+    quantidade: Mapped[int] = mapped_column(Integer, nullable=False)
+    custo_unitario: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    preco_unitario: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+
+    venda: Mapped[Venda] = relationship(back_populates="itens")

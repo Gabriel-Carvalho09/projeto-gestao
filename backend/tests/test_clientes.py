@@ -3,10 +3,31 @@ def dados(nome="Maria da Silva", telefone="(11) 99999-1234"):
 
 
 def test_cadastrar_cliente(client):
-    response = client.post("/clientes", json=dados())
+    response = client.post("/clientes", json={**dados(), "data_nascimento": "1990-05-20"})
     assert response.status_code == 201
     assert response.json()["telefone"] == "+5511999991234"
     assert response.json()["nome"] == "Maria da Silva"
+    assert response.json()["data_nascimento"] == "1990-05-20"
+
+
+def test_cadastrar_cliente_sem_data_de_nascimento(client):
+    response = client.post("/clientes", json=dados())
+    assert response.status_code == 201
+    assert response.json()["data_nascimento"] is None
+
+
+def test_editar_e_remover_data_de_nascimento(client):
+    criado = client.post("/clientes", json={**dados(), "data_nascimento": "1990-05-20"}).json()
+    atualizado = client.patch(f"/clientes/{criado['id']}", json={"data_nascimento": "1988-01-10"})
+    assert atualizado.status_code == 200
+    assert atualizado.json()["data_nascimento"] == "1988-01-10"
+    removido = client.patch(f"/clientes/{criado['id']}", json={"data_nascimento": None})
+    assert removido.status_code == 200
+    assert removido.json()["data_nascimento"] is None
+
+
+def test_rejeitar_data_de_nascimento_futura(client):
+    assert client.post("/clientes", json={**dados(), "data_nascimento": "2999-01-01"}).status_code == 422
 
 
 def test_listar_clientes(client):
