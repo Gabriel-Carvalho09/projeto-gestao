@@ -82,3 +82,17 @@ def test_recuperacao_redefine_senha_e_invalida_sessoes(client, monkeypatch):
     assert client.post("/auth/reset-password", json={"token": token, "senha": "NovaSenha1", "confirmar_senha": "NovaSenha1"}).status_code == 200
     assert client.get("/auth/me").status_code == 401
     assert client.post("/auth/reset-password", json={"token": token, "senha": "NovaSenha1", "confirmar_senha": "NovaSenha1"}).status_code == 400
+
+
+def test_reenvio_invalida_token_anterior_e_confirma_com_o_novo(client, monkeypatch):
+    sent = []
+    monkeypatch.setattr("app.auth.router.send_email", lambda to, subject, body: sent.append(body))
+    client.cookies.clear()
+    client.post("/auth/register", json={"nome": "Reenvio", "email": "reenvio@example.com", "senha": "SenhaSegura1", "confirmar_senha": "SenhaSegura1"})
+    primeiro = sent[0].split("token=", 1)[1].splitlines()[0]
+    response = client.post("/auth/resend-confirmation", json={"email": "reenvio@example.com"})
+    assert response.status_code == 200
+    segundo = sent[1].split("token=", 1)[1].splitlines()[0]
+    assert primeiro != segundo
+    assert client.get("/auth/verify-email", params={"token": primeiro}).status_code == 400
+    assert client.get("/auth/verify-email", params={"token": segundo}).status_code == 200

@@ -111,6 +111,8 @@ def resend_confirmation(payload: EmailRequest, request: Request, db: Session = D
     _attempts.setdefault(key, []).append(datetime.now(timezone.utc).timestamp())
     user = db.scalar(select(Usuario).where(Usuario.email == normalize_email(str(payload.email))))
     if user and not user.email_verificado:
+        now = datetime.now(timezone.utc)
+        db.query(TokenAutenticacao).filter(TokenAutenticacao.usuario_id == user.id, TokenAutenticacao.finalidade == "confirmacao_email", TokenAutenticacao.usado_em.is_(None)).update({TokenAutenticacao.usado_em: now}, synchronize_session=False)
         raw_token = create_one_time_token(db, user, "confirmacao_email", 24)
         db.commit()
         try:
