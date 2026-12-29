@@ -59,6 +59,8 @@ Despesas podem ser cadastradas sem categoria; categorias antigas continuam armaz
 
 ## Documentação
 
+- [Dashboard](docs/dashboard.md)
+
 - [Módulo de clientes](docs/clientes.md)
 - [Módulo de vendas](docs/vendas.md)
 - [Arquitetura](docs/arquitetura.md)

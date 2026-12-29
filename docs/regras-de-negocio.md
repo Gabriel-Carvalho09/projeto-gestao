@@ -17,6 +17,13 @@ CPF, RG e endereço não fazem parte desta etapa.
 - O resumo usa data da venda para resultado e custos, data do pagamento para recebimentos e data da despesa para saídas.
 - Custos dos produtos já registrados nos itens não entram novamente como despesas. Sem pagamentos de compras/estoque, o fluxo de caixa é parcial.
 
+## Dashboard
+
+- O período padrão é o mês atual.
+- Recebimentos respeitam a data do pagamento; vendas, custos e lucro respeitam a data da venda; despesas respeitam a data da despesa.
+- O saldo a receber é o saldo atual das vendas incluídas no período, mesmo que o pagamento tenha ocorrido fora dele.
+- Descontos são distribuídos proporcionalmente entre os itens nas agregações por marca e produto.
+
 ## Limitação atual
 
 Autenticação, histórico, auditoria e escopo efetivo por consultora serão implementados na etapa de identidade. Até lá, o ambiente local deve usar somente dados fictícios e não aceita IDs arbitrários de conta enviados pelo frontend.

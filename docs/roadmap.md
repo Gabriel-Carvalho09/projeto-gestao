@@ -7,6 +7,10 @@
 - Vendas: itens, cálculos, histórico e filtros.
 - Financeiro: contas a receber, pagamentos parciais, vencimentos, despesas e resumo por período.
 
+## Dashboard concluído
+
+O Dashboard comercial está disponível na página inicial, com resumo por período, comparação, gráficos agregados, vendas recentes e aniversariantes.
+
 ## Próximas etapas
 
 1. Identidade e consultoras: autenticação, autorização e escopo por consultora.
