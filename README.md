@@ -70,10 +70,10 @@ Despesas podem ser cadastradas sem categoria; categorias antigas continuam armaz
 
 ## Limitações
 
-Ao trocar de branch com Docker Compose, recrie somente o frontend para garantir que o container esteja usando a cópia atual do repositório, sem apagar banco ou volumes:
+Ao trocar de branch com Docker Compose, recrie os serviços backend e frontend para garantir que os containers estejam usando a cópia atual do repositório, sem apagar banco ou volumes:
 
 ```powershell
-docker compose up -d --force-recreate frontend
+docker compose up -d --force-recreate backend frontend
 docker compose logs -f frontend
 ```
 
