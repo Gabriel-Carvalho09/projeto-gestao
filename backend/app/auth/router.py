@@ -23,11 +23,18 @@ def _limited(key: str) -> bool:
     return len(values) >= settings.login_rate_limit_attempts
 
 
+def _rate_limit_error(key: str, message: str) -> HTTPException:
+    now = datetime.now(timezone.utc).timestamp()
+    values = _attempts.get(key, [])
+    retry_after = max(1, int(settings.login_rate_limit_window_seconds - (now - min(values)))) if values else settings.login_rate_limit_window_seconds
+    return HTTPException(status_code=429, detail=message, headers={"Retry-After": str(retry_after)})
+
+
 @router.post("/login", response_model=UsuarioRead)
 def login(payload: LoginRequest, request: Request, response: Response, db: Session = Depends(get_db)) -> Usuario:
     key = f"{request.client.host if request.client else 'unknown'}:{normalize_email(str(payload.email))}"
     if _limited(key):
-        raise HTTPException(status_code=429, detail="Tente novamente mais tarde.")
+        raise _rate_limit_error(key, "Muitas tentativas. Tente novamente mais tarde.")
     _attempts.setdefault(key, []).append(datetime.now(timezone.utc).timestamp())
     user = db.scalar(select(Usuario).where(Usuario.email == normalize_email(str(payload.email))))
     if user is None or not user.ativo or not verify_password(payload.senha, user.senha_hash):
@@ -45,7 +52,7 @@ def login(payload: LoginRequest, request: Request, response: Response, db: Sessi
 def register(payload: RegisterRequest, request: Request, db: Session = Depends(get_db)) -> Usuario:
     key = f"register:{request.client.host if request.client else 'unknown'}:{normalize_email(str(payload.email))}"
     if _limited(key):
-        raise HTTPException(status_code=429, detail="Tente novamente mais tarde.")
+        raise _rate_limit_error(key, "Muitas tentativas. Tente novamente mais tarde.")
     _attempts.setdefault(key, []).append(datetime.now(timezone.utc).timestamp())
     if payload.senha != payload.confirmar_senha:
         raise HTTPException(status_code=422, detail="As senhas não coincidem.")
@@ -74,10 +81,14 @@ def register(payload: RegisterRequest, request: Request, db: Session = Depends(g
 
 @router.get("/verify-email", response_model=dict[str, str])
 def verify_email(token: str, db: Session = Depends(get_db)) -> dict[str, str]:
-    item = db.scalar(select(TokenAutenticacao).where(TokenAutenticacao.token_hash == hash_token(token), TokenAutenticacao.finalidade == "confirmacao_email"))
+    item = db.scalar(select(TokenAutenticacao).where(TokenAutenticacao.token_hash == hash_token(token), TokenAutenticacao.finalidade == "confirmacao_email").with_for_update())
     now = datetime.now(timezone.utc)
-    if item is None or item.usado_em is not None or (item.expira_em.replace(tzinfo=timezone.utc) if item.expira_em.tzinfo is None else item.expira_em) <= now:
-        raise HTTPException(status_code=400, detail="Link de confirmação inválido ou expirado.")
+    if item is None:
+        raise HTTPException(status_code=400, detail="Este link de confirmação é inválido.")
+    if item.usado_em is not None:
+        raise HTTPException(status_code=400, detail="Este link de confirmação já foi utilizado.")
+    if (item.expira_em.replace(tzinfo=timezone.utc) if item.expira_em.tzinfo is None else item.expira_em) <= now:
+        raise HTTPException(status_code=400, detail="Este link de confirmação expirou. Solicite um novo envio.")
     user = db.get(Usuario, item.usuario_id)
     if user is None:
         raise HTTPException(status_code=400, detail="Link de confirmação inválido ou expirado.")
@@ -96,7 +107,7 @@ def verify_email_post(payload: TokenRequest, db: Session = Depends(get_db)) -> d
 def resend_confirmation(payload: EmailRequest, request: Request, db: Session = Depends(get_db)) -> dict[str, str]:
     key = f"confirm:{request.client.host if request.client else 'unknown'}:{normalize_email(str(payload.email))}"
     if _limited(key):
-        raise HTTPException(status_code=429, detail="Aguarde alguns minutos antes de solicitar novo envio.")
+        raise _rate_limit_error(key, "Aguarde alguns minutos antes de solicitar novo envio.")
     _attempts.setdefault(key, []).append(datetime.now(timezone.utc).timestamp())
     user = db.scalar(select(Usuario).where(Usuario.email == normalize_email(str(payload.email))))
     if user and not user.email_verificado:
@@ -113,7 +124,7 @@ def resend_confirmation(payload: EmailRequest, request: Request, db: Session = D
 def forgot_password(payload: EmailRequest, request: Request, db: Session = Depends(get_db)) -> dict[str, str]:
     key = f"forgot:{request.client.host if request.client else 'unknown'}:{normalize_email(str(payload.email))}"
     if _limited(key):
-        raise HTTPException(status_code=429, detail="Aguarde alguns minutos antes de tentar novamente.")
+        raise _rate_limit_error(key, "Aguarde alguns minutos antes de tentar novamente.")
     _attempts.setdefault(key, []).append(datetime.now(timezone.utc).timestamp())
     user = db.scalar(select(Usuario).where(Usuario.email == normalize_email(str(payload.email))))
     if user:

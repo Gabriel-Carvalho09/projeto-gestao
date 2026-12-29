@@ -18,7 +18,9 @@ def test_limitacao_de_tentativas_de_login(client):
     client.cookies.clear()
     for _ in range(5):
         assert client.post("/auth/login", json={"email": "limite@example.com", "senha": "errada"}).status_code == 401
-    assert client.post("/auth/login", json={"email": "limite@example.com", "senha": "errada"}).status_code == 429
+    response = client.post("/auth/login", json={"email": "limite@example.com", "senha": "errada"})
+    assert response.status_code == 429
+    assert response.headers["Retry-After"].isdigit()
 
 
 def test_criar_conta_valida_e_fazer_login(client, monkeypatch):
@@ -65,7 +67,9 @@ def test_conta_nao_verificada_nao_entra_e_token_e_de_uso_unico(client, monkeypat
     assert client.post("/auth/login", json={"email": "pendente@example.com", "senha": "SenhaSegura1"}).status_code == 403
     token = sent[0].split("token=", 1)[1].splitlines()[0]
     assert client.get("/auth/verify-email", params={"token": token}).status_code == 200
-    assert client.get("/auth/verify-email", params={"token": token}).status_code == 400
+    reused = client.get("/auth/verify-email", params={"token": token})
+    assert reused.status_code == 400
+    assert "já foi utilizado" in reused.json()["detail"]
     assert client.post("/auth/login", json={"email": "pendente@example.com", "senha": "SenhaSegura1"}).status_code == 200
 
 

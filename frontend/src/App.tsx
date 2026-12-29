@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { Dashboard } from "./Dashboard";
 import { connectionError, decimalValue, readApiError } from "./errors";
 
@@ -16,7 +16,7 @@ type Sale = { id: number; cliente_id: number; data_venda: string; desconto_total
 type Account = { venda_id: number; cliente_nome: string; valor_total: string; valor_recebido: string; saldo_pendente: string; situacao: string };
 type Expense = { id: number; descricao: string; valor: string; data_despesa: string; observacoes: string | null };
 
-async function apiError(response: Response) { return (await readApiError(response)).message; }
+async function apiError(response: Response) { const info = await readApiError(response); if (response.status === 429) { const retry = Number(response.headers.get("Retry-After")); if (Number.isFinite(retry) && retry > 0) return `${info.message} Tente novamente em ${retry} segundo${retry === 1 ? "" : "s"}.`; } return info.message; }
 function useApiData<T>(path: string) {
   const [data, setData] = useState<T[]>([]); const [error, setError] = useState(""); const [loading, setLoading] = useState(true);
   const load = async () => { setLoading(true); try { const response = await apiFetch(`${API}${path}`); if (!response.ok) throw Error(await apiError(response)); setData(await response.json()); } catch (e) { setError(connectionError(e)); } finally { setLoading(false); } };
@@ -84,7 +84,8 @@ function ForgotPassword({ onBack }: { onBack: () => void }) {
 
 function VerifyEmail({ token }: { token: string }) {
   const [message, setMessage] = useState("Confirmando seu e-mail..."); const [ok, setOk] = useState(false);
-  useEffect(() => { apiFetch(`${API}/auth/verify-email`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token }) }).then(async response => { setMessage((await (response.ok ? response.json() : { message: await apiError(response) })).message); setOk(response.ok); window.history.replaceState({}, "", "/confirmar-email"); }); }, [token]);
+  const requested = useRef(false);
+  useEffect(() => { if (requested.current) return; requested.current = true; apiFetch(`${API}/auth/verify-email`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token }) }).then(async response => { setMessage((await (response.ok ? response.json() : { message: await apiError(response) })).message); setOk(response.ok); window.history.replaceState({}, "", "/confirmar-email"); }).catch(() => setMessage("Não foi possível confirmar o e-mail agora. Tente novamente mais tarde.")); }, [token]);
   return <main className="page login-page"><section className="card login-card"><p className="eyebrow">PROJETO GESTÃO</p><h1>{ok ? "E-mail confirmado" : "Confirmação de e-mail"}</h1><p className={`message ${ok ? "success" : "error"}`}>{message}</p><a className="button primary" href="/">Voltar para entrar</a></section></main>;
 }
 
