@@ -31,7 +31,7 @@ class PagamentoRead(PagamentoCreate):
 
 class DespesaCreate(BaseModel):
     descricao: str = Field(min_length=1, max_length=200)
-    categoria: str
+    categoria: str | None = None
     valor: Decimal = Field(gt=0, max_digits=12, decimal_places=2)
     data_despesa: date
     observacoes: str | None = Field(default=None, max_length=2000)
@@ -46,8 +46,8 @@ class DespesaCreate(BaseModel):
 
     @field_validator("categoria")
     @classmethod
-    def validar_categoria(cls, value: str) -> str:
-        if value not in CATEGORIAS_DESPESA:
+    def validar_categoria(cls, value: str | None) -> str | None:
+        if value is not None and value not in CATEGORIAS_DESPESA:
             raise ValueError("Categoria de despesa inválida.")
         return value
 

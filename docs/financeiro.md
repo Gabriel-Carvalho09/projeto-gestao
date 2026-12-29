@@ -4,7 +4,7 @@
 
 - `POST /vendas/{id}/pagamentos` registra um recebimento; `GET` no mesmo caminho lista pagamentos.
 - `GET /financeiro/contas-a-receber` lista vendas e saldo, com `data_inicio`/`data_fim`.
-- `POST /despesas`, `GET /despesas`, `PATCH /despesas/{id}` e `DELETE /despesas/{id}` administram despesas.
+- `POST /despesas`, `GET /despesas`, `PATCH /despesas/{id}` e `DELETE /despesas/{id}` administram despesas. Categoria é opcional nesta etapa; registros antigos com categoria são preservados.
 - `GET /financeiro/resumo` retorna indicadores do período.
 
 Formas: `pix`, `dinheiro`, `cartao_credito`, `cartao_debito`, `outro`. Categorias: `frete`, `transporte`, `embalagens`, `divulgacao`, `outros`.

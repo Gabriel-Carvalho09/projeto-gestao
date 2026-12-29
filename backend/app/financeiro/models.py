@@ -12,7 +12,7 @@ class Despesa(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     descricao: Mapped[str] = mapped_column(String(200), nullable=False)
-    categoria: Mapped[str] = mapped_column(String(30), nullable=False, index=True)
+    categoria: Mapped[str | None] = mapped_column(String(30), nullable=True, index=True)
     valor: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
     data_despesa: Mapped[date] = mapped_column(Date, nullable=False, index=True)
     observacoes: Mapped[str | None] = mapped_column(Text, nullable=True)

@@ -46,3 +46,9 @@ def test_atraso_despesa_e_resumo_sem_duplicar_custo(client):
     assert resumo["custo_produtos_vendidos"] == "40.00"
     assert resumo["despesas_operacionais"] == "12.00"
     assert resumo["resultado_apos_despesas"] == "148.00"
+
+
+def test_cadastrar_despesa_sem_categoria(client):
+    response = client.post("/despesas", json={"descricao": "Pequena saída", "valor": "5.00", "data_despesa": "2026-12-03"})
+    assert response.status_code == 201
+    assert response.json()["categoria"] is None

@@ -55,6 +55,8 @@ Antes do piloto final, a branch `feat/frontend-ui` será dedicada à experiênci
 
 O módulo financeiro está disponível na aba Financeiro. Consulte [docs/financeiro.md](docs/financeiro.md) para endpoints, fórmulas e fluxo de teste. A migração `0004_financeiro` é aditiva e preserva vendas existentes.
 
+Despesas podem ser cadastradas sem categoria; categorias antigas continuam armazenadas.
+
 ## Documentação
 
 - [Módulo de clientes](docs/clientes.md)

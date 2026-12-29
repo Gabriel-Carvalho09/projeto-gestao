@@ -10,3 +10,7 @@
 @media (max-width: 900px) { .item-row { grid-template-columns: 1fr 1fr 1fr; }.totals { grid-template-columns: 1fr 1fr; } }
 .subheading { margin-top: 34px; }.metrics { display:grid; grid-template-columns:repeat(5,1fr); gap:14px; margin-bottom:22px; }.metric { background:#fff; padding:18px; border-radius:14px; box-shadow:0 10px 26px rgba(52,39,26,.06); }.metric span { color:#756b64; font-size:13px; }.metric strong { display:block; margin-top:8px; font-size:20px; }.modal { position:fixed; inset:0; background:rgba(45,30,20,.35); display:grid; place-items:center; padding:20px; }.modal .card { width:min(460px,100%); margin:0; }
 @media (max-width:900px) { .metrics { grid-template-columns:repeat(2,1fr); } }
+select { width: 100%; border: 1px solid #ddd2c9; border-radius: 10px; padding: 12px 14px; margin-top: 7px; min-height: 46px; color: #33261f; background: #fffdfa; }
+select:focus { outline: 3px solid #f4d9ce; border-color: #a04a2f; }
+small { display: block; margin-top: 7px; color: #756b64; font-weight: 400; }
+@media (max-width: 900px) { .item-row { grid-template-columns: 1fr 1fr; } }
