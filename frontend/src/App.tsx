@@ -1,19 +1,27 @@
-import { useEffect, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 
 const apiUrl = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
+type Cliente = { id: number; nome: string; telefone: string; observacoes: string | null; criado_em: string; atualizado_em: string };
+type Formulario = { nome: string; telefone: string; observacoes: string };
+const vazio: Formulario = { nome: "", telefone: "", observacoes: "" };
+const dataBrasileira = (data: string) => new Intl.DateTimeFormat("pt-BR", { dateStyle: "short" }).format(new Date(data));
+async function mensagemErro(response: Response) { const body = await response.json().catch(() => null); return body?.detail ?? "Não foi possível concluir a operação."; }
 
 export function App() {
-  const [status, setStatus] = useState("Verificando API...");
-  const [healthy, setHealthy] = useState<boolean | null>(null);
-  useEffect(() => {
-    fetch(`${apiUrl}/health`).then((response) => {
-      if (!response.ok) throw new Error("API indisponível");
-      return response.json() as Promise<{ status: string }>;
-    }).then((data) => {
-      setStatus(data.status === "ok" ? "API online" : "API respondeu com status inesperado");
-      setHealthy(data.status === "ok");
-    }).catch(() => { setStatus("API offline"); setHealthy(false); });
-  }, []);
-  return <main className="page"><section className="card"><p className="eyebrow">PROJETO GESTÃO</p><h1>Gestão comercial para consultoras</h1><p className="description">A estrutura inicial está pronta para evoluir com clientes, produtos, vendas, estoque e finanças.</p><div className={`status ${healthy === true ? "online" : healthy === false ? "offline" : "checking"}`}><span aria-hidden="true">●</span> {status}</div></section></main>;
+  const [clientes, setClientes] = useState<Cliente[]>([]); const [busca, setBusca] = useState("");
+  const [formulario, setFormulario] = useState<Formulario>(vazio); const [editando, setEditando] = useState<number | null>(null);
+  const [carregando, setCarregando] = useState(true); const [salvando, setSalvando] = useState(false);
+  const [erro, setErro] = useState(""); const [sucesso, setSucesso] = useState(""); const [apiOnline, setApiOnline] = useState<boolean | null>(null);
+  async function carregarClientes(termo = busca) { setCarregando(true); setErro(""); try { const query = termo.trim() ? `?busca=${encodeURIComponent(termo.trim())}` : ""; const response = await fetch(`${apiUrl}/clientes${query}`); if (!response.ok) throw new Error(await mensagemErro(response)); setClientes(await response.json() as Cliente[]); setApiOnline(true); } catch (error) { setApiOnline(false); setErro(error instanceof TypeError ? "Erro de conexão com a API." : (error as Error).message); } finally { setCarregando(false); } }
+  useEffect(() => { void carregarClientes(""); }, []);
+  function iniciarEdicao(cliente: Cliente) { setEditando(cliente.id); setFormulario({ nome: cliente.nome, telefone: cliente.telefone, observacoes: cliente.observacoes ?? "" }); setSucesso(""); setErro(""); window.scrollTo({ top: 0, behavior: "smooth" }); }
+  function limparFormulario() { setEditando(null); setFormulario(vazio); setErro(""); setSucesso(""); }
+  async function salvar(event: FormEvent) { event.preventDefault(); setSalvando(true); setErro(""); setSucesso(""); try { const response = await fetch(`${apiUrl}/clientes${editando ? `/${editando}` : ""}`, { method: editando ? "PATCH" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(formulario) }); if (!response.ok) throw new Error(await mensagemErro(response)); const texto = editando ? "Cliente atualizado com sucesso." : "Cliente cadastrado com sucesso."; limparFormulario(); setSucesso(texto); await carregarClientes(); } catch (error) { setErro(error instanceof TypeError ? "Erro de conexão com a API." : (error as Error).message); } finally { setSalvando(false); } }
+  return <main className="page">
+    <header className="hero"><div><p className="eyebrow">PROJETO GESTÃO</p><h1>Clientes</h1><p className="description">Sua agenda de clientes, simples e organizada.</p></div><span className={`api-status ${apiOnline === true ? "online" : apiOnline === false ? "offline" : "checking"}`}>{apiOnline === true ? "API online" : apiOnline === false ? "API offline" : "Conectando..."}</span></header>
+    <section className="card form-card"><div className="section-heading"><div><p className="eyebrow">{editando ? "EDITAR CLIENTE" : "NOVO CADASTRO"}</p><h2>{editando ? "Atualizar cliente" : "Adicionar cliente"}</h2></div>{editando && <button className="button secondary" type="button" onClick={limparFormulario}>Cancelar</button>}</div>
+      <form onSubmit={salvar}><div className="form-grid"><label>Nome completo<input required minLength={2} value={formulario.nome} onChange={(event) => setFormulario({ ...formulario, nome: event.target.value })} placeholder="Ex.: Maria da Silva" /></label><label>Telefone / WhatsApp<input required value={formulario.telefone} onChange={(event) => setFormulario({ ...formulario, telefone: event.target.value })} placeholder="(11) 99999-9999" /></label></div><label>Observações <span className="optional">(opcional)</span><textarea rows={3} value={formulario.observacoes} onChange={(event) => setFormulario({ ...formulario, observacoes: event.target.value })} placeholder="Ex.: prefere receber novidades pelo WhatsApp" /></label>{erro && <p className="message error" role="alert">{erro}</p>}{sucesso && <p className="message success" role="status">{sucesso}</p>}<button className="button primary" disabled={salvando} type="submit">{salvando ? "Salvando..." : editando ? "Salvar alterações" : "Cadastrar cliente"}</button></form>
+    </section>
+    <section className="card list-card"><div className="section-heading"><div><p className="eyebrow">AGENDA DE CLIENTES</p><h2>Clientes cadastrados</h2></div><button className="button primary" type="button" onClick={limparFormulario}>+ Novo cliente</button></div><div className="search"><input aria-label="Buscar cliente" value={busca} onChange={(event) => setBusca(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") void carregarClientes(); }} placeholder="Buscar por nome ou telefone" /><button className="button secondary" type="button" onClick={() => void carregarClientes()}>Buscar</button></div>{carregando ? <p className="empty">Carregando clientes...</p> : clientes.length === 0 ? <p className="empty">{busca ? "Nenhum cliente encontrado." : "Nenhum cliente cadastrado ainda."}</p> : <div className="table-wrap"><table><thead><tr><th>Nome</th><th>Telefone</th><th>Data de cadastro</th><th aria-label="Ações" /></tr></thead><tbody>{clientes.map((cliente) => <tr key={cliente.id}><td data-label="Nome">{cliente.nome}</td><td data-label="Telefone">{cliente.telefone}</td><td data-label="Data de cadastro">{dataBrasileira(cliente.criado_em)}</td><td className="actions"><button className="link-button" type="button" onClick={() => iniciarEdicao(cliente)}>Editar</button></td></tr>)}</tbody></table></div>}</section>
+  </main>;
 }
-

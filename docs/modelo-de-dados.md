@@ -1,25 +1,21 @@
-# Modelo de dados proposto
+# Modelo de dados
 
-O esquema abaixo é conceitual. Nesta etapa não há tabelas de domínio nem migrações de negócio.
+O esquema combina o que já foi implementado com o desenho das próximas etapas.
 
 ## Entidades
 
-- `consultoras`: conta/tenant da operação, com dados de acesso e configuração.
-- `clientes`: dados de contato; pertence a uma consultora.
-- `marcas`: Natura, Demillus e futuras marcas.
-- `produtos`: catálogo e preços; pertence a uma marca e é escopado pela consultora quando houver catálogo próprio.
-- `vendas`: cabeçalho do pedido, cliente, status, descontos e totais.
-- `venda_itens`: produto, quantidade e preço congelado no momento da venda.
-- `movimentacoes_estoque`: entradas, saídas e ajustes por produto.
-- `contas_financeiras`: receitas e despesas vinculadas opcionalmente a uma venda.
+- `consultoras`: conta/tenant da operação.
+- `clientes`: dados de contato, pertencentes a uma consultora quando a identidade existir.
+- `marcas`, `produtos`, `vendas`, `venda_itens`, `movimentacoes_estoque` e `contas_financeiras`: próximas etapas.
 
-## Relacionamentos
+## Clientes implementados
 
-`consultoras 1:N clientes`, `consultoras 1:N vendas`, `vendas 1:N venda_itens`, `produtos 1:N venda_itens`, `marcas 1:N produtos`, `produtos 1:N movimentacoes_estoque` e `vendas 1:N contas_financeiras`.
+`clientes` possui `id`, `nome`, `telefone`, `observacoes`, `criado_em` e `atualizado_em`. Nome e telefone são obrigatórios. O telefone é normalizado em E.164 brasileiro (`+55...`) e único no ambiente atual. As datas usam timezone e preenchimento automático.
 
-Todas as entidades de negócio devem ter `consultora_id` direta ou herdada por uma relação que permita filtrar e autorizar os dados no backend. Datas devem ser armazenadas com timezone; valores monetários, em `NUMERIC`.
+A migração `backend/migrations/versions/0001_clientes.py` cria a tabela e a restrição de unicidade.
 
-## Estado atual
+## Relacionamentos e isolamento
 
-SQLAlchemy já está preparado com `Base`, engine e sessões, e o Alembic está configurado para receber as próximas revisões. Nenhuma entidade de negócio ou tabela foi criada ainda.
+O desenho futuro é `consultoras 1:N clientes`. Autenticação e tabela de consultoras ainda não foram implementadas; por isso, o módulo não recebe `consultora_id` livre do navegador. O escopo por consultora será aplicado no backend quando a identidade for criada.
 
+Datas devem ser armazenadas com timezone; valores monetários futuros devem usar `NUMERIC`.

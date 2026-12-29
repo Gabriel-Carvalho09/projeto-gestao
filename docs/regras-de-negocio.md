@@ -1,39 +1,17 @@
-# Regras de negócio propostas
-
-Estas regras são propostas para orientar as próximas etapas; os módulos ainda não foram implementados.
+# Regras de negócio
 
 ## Clientes
 
-- Cada cliente pertence a uma consultora.
-- Nome é obrigatório; telefone e endereço são dados de contato.
-- CPF, quando informado, deve ser único dentro da consultora.
-- Clientes podem ficar ativos ou inativos sem apagar o histórico de vendas.
+- Nome completo e telefone/WhatsApp são obrigatórios.
+- O telefone deve ser brasileiro, conter DDD e é salvo como `+55` mais os dígitos nacionais.
+- Não é permitido repetir o mesmo telefone no escopo atual; a API responde `409` com mensagem clara.
+- Observações são opcionais.
+- Cada cliente deverá pertencer a uma consultora quando a autenticação existir.
 
-## Produtos
+CPF, RG e endereço não fazem parte desta etapa.
 
-- Produto possui nome, marca, código opcional, preço de venda e custo.
-- Natura e Demillus serão marcas/catálogos iniciais, sem limitar futuras marcas.
-- Preços devem ser armazenados como valores monetários exatos, nunca como `float`.
-- Produto inativo não pode entrar em novos pedidos.
+## Limitação atual
 
-## Vendas
+Autenticação, histórico, auditoria e escopo efetivo por consultora serão implementados na etapa de identidade. Até lá, o ambiente local deve usar somente dados fictícios e não aceita IDs arbitrários de conta enviados pelo frontend.
 
-- Venda pertence a uma consultora e a um cliente, podendo ter cliente eventual.
-- Uma venda possui itens, quantidade, preço praticado, desconto e total calculado no backend.
-- Status propostos: rascunho, confirmada, cancelada e concluída.
-- Cancelamento deve preservar o registro e reverter movimentações de estoque quando aplicável.
-
-## Estoque
-
-- O saldo é resultado de entradas, saídas e ajustes registrados.
-- Não permitir saldo negativo sem uma regra explícita de exceção.
-- Toda movimentação deve registrar origem, quantidade, data e consultora.
-
-## Finanças
-
-- Receitas e despesas devem ter valor, vencimento, status e categoria.
-- Uma venda pode gerar contas a receber; baixa deve registrar data e meio de pagamento.
-- Relatórios devem considerar apenas lançamentos da consultora autenticada.
-
-Autenticação, CRUDs, validações, histórico, auditoria e regras transacionais serão implementados nas etapas do roadmap.
-
+As regras de produtos, vendas, estoque e finanças permanecem para as próximas etapas.

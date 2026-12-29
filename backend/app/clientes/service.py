@@ -1,0 +1,66 @@
+import re
+
+from sqlalchemy import or_, select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from app.clientes.models import Cliente
+
+
+def normalizar_telefone(valor: str) -> str:
+    digits = re.sub(r"\D", "", valor)
+    if digits.startswith("55"):
+        digits = digits[2:]
+    if len(digits) not in (10, 11):
+        raise ValueError("Informe um telefone brasileiro com DDD (10 ou 11 dígitos).")
+    if digits[:2] in {"00", "01", "02", "03", "04", "05", "06", "07", "08", "09"}:
+        raise ValueError("Informe um DDD brasileiro válido.")
+    if len(digits) == 11 and digits[2] != "9":
+        raise ValueError("Celular deve ter 9 dígitos após o DDD.")
+    if len(digits) == 10 and digits[2] not in "2345":
+        raise ValueError("Telefone fixo deve ter um número válido após o DDD.")
+    return f"+55{digits}"
+
+
+def criar_cliente(db: Session, dados: dict) -> Cliente:
+    cliente = Cliente(**dados)
+    db.add(cliente)
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        if "telefone" in str(exc).lower() or "uq_clientes_telefone" in str(exc).lower():
+            raise ValueError("Já existe um cliente cadastrado com este telefone.") from exc
+        raise
+    db.refresh(cliente)
+    return cliente
+
+
+def listar_clientes(db: Session, busca: str | None = None) -> list[Cliente]:
+    query = select(Cliente).order_by(Cliente.nome)
+    if busca and busca.strip():
+        termo = busca.strip()
+        digits = re.sub(r"\D", "", termo)
+        filtros = [Cliente.nome.ilike(f"%{termo}%")]
+        if digits:
+            filtros.append(Cliente.telefone.like(f"%{digits}%"))
+        query = query.where(or_(*filtros))
+    return list(db.scalars(query).all())
+
+
+def obter_cliente(db: Session, cliente_id: int) -> Cliente | None:
+    return db.get(Cliente, cliente_id)
+
+
+def atualizar_cliente(db: Session, cliente: Cliente, dados: dict) -> Cliente:
+    for campo, valor in dados.items():
+        setattr(cliente, campo, valor)
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        if "telefone" in str(exc).lower() or "uq_clientes_telefone" in str(exc).lower():
+            raise ValueError("Já existe um cliente cadastrado com este telefone.") from exc
+        raise
+    db.refresh(cliente)
+    return cliente
