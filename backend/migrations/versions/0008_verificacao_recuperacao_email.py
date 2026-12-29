@@ -1,12 +1,12 @@
 """add email verification, password recovery and Google identity fields
 
-Revision ID: 0008_verificacao_recuperacao_email
+Revision ID: 0008_auth_email
 Revises: 0007_tipo_desconto_venda
 """
 from alembic import op
 import sqlalchemy as sa
 
-revision = "0008_verificacao_recuperacao_email"
+revision = "0008_auth_email"
 down_revision = "0007_tipo_desconto_venda"
 branch_labels = None
 depends_on = None
