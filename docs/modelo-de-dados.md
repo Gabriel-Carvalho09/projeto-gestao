@@ -16,9 +16,10 @@ A migração `backend/migrations/versions/0002_vendas.py` cria as duas tabelas, 
 
 ## Clientes implementados
 
-`clientes` possui `id`, `nome`, `telefone`, `observacoes`, `criado_em` e `atualizado_em`. Nome e telefone são obrigatórios. O telefone é normalizado em E.164 brasileiro (`+55...`) e único no ambiente atual. As datas usam timezone e preenchimento automático.
+`clientes` possui `id`, `nome`, `telefone`, `data_nascimento` opcional, `observacoes`, `criado_em` e `atualizado_em`. Nome e telefone são obrigatórios. O telefone é normalizado em E.164 brasileiro (`+55...`) e único no ambiente atual. `data_nascimento` usa `DATE` e não pode ser futura.
 
 A migração `backend/migrations/versions/0001_clientes.py` cria a tabela e a restrição de unicidade.
+A migração `backend/migrations/versions/0003_data_nascimento_cliente.py` adiciona a data de nascimento sem alterar ou apagar dados existentes.
 
 ## Relacionamentos e isolamento
 

@@ -47,6 +47,10 @@ npm run build
 
 Os testes usam banco SQLite isolado e dados fictícios; cobrem clientes e vendas com vários itens, cálculos, filtros, validações e transação íntegra.
 
+## Próxima etapa planejada
+
+Antes do piloto final, a branch `feat/frontend-ui` será dedicada à experiência visual do frontend: menu lateral, navegação consistente, dashboard com cards e gráficos, página inicial personalizada, aniversariantes do mês, tabelas com filtros e paginação, formulários acessíveis, responsividade mobile, identidade visual consistente, estados de carregamento/sucesso/erro e melhorias de acessibilidade. O redesign não faz parte desta branch.
+
 ## Documentação
 
 - [Módulo de clientes](docs/clientes.md)

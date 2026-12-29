@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -9,6 +9,14 @@ class ClienteBase(BaseModel):
     nome: str = Field(min_length=2, max_length=160)
     telefone: str = Field(min_length=10, max_length=20)
     observacoes: str | None = Field(default=None, max_length=2000)
+    data_nascimento: date | None = None
+
+    @field_validator("data_nascimento")
+    @classmethod
+    def validar_data_nascimento(cls, value: date | None) -> date | None:
+        if value is not None and value > date.today():
+            raise ValueError("A data de nascimento não pode ser futura.")
+        return value
 
     @field_validator("nome")
     @classmethod
@@ -35,6 +43,14 @@ class ClienteUpdate(BaseModel):
     nome: str | None = Field(default=None, min_length=2, max_length=160)
     telefone: str | None = Field(default=None, min_length=10, max_length=20)
     observacoes: str | None = Field(default=None, max_length=2000)
+    data_nascimento: date | None = None
+
+    @field_validator("data_nascimento")
+    @classmethod
+    def validar_data_nascimento(cls, value: date | None) -> date | None:
+        if value is not None and value > date.today():
+            raise ValueError("A data de nascimento não pode ser futura.")
+        return value
 
     @field_validator("nome")
     @classmethod
