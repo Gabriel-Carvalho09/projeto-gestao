@@ -51,7 +51,7 @@ def test_google_callback_valido_cria_usuario_e_sessao(client, monkeypatch):
         def __init__(self, algorithms): pass
         def decode(self, token, jwks):
             class Claims(dict):
-                def validate(self): pass
+                def validate(self, **kwargs): pass
             return Claims({"iss": "https://accounts.google.com", "aud": "client-id", "sub": "google-123",
                     "email": "google@example.com", "email_verified": True, "name": "Google Consultora",
                     "nonce": query["nonce"][0], "exp": 9999999999})
@@ -72,3 +72,55 @@ def test_google_state_invalido_e_callback_reutilizado(client, monkeypatch):
     state = parse_qs(urlparse(start.headers["location"]).query)["state"][0]
     first = client.get(f"/auth/google/callback?error=access_denied&state={state}", follow_redirects=False)
     assert "cancelled" in first.headers["location"]
+
+
+def test_email_google_ja_cadastrado_com_senha_nao_vincula_automaticamente(client, monkeypatch):
+    configure_google(monkeypatch)
+    monkeypatch.setattr(auth_router, "_validate_google_token", lambda *args: ({
+        "iss": "https://accounts.google.com", "aud": "client-id", "sub": "new-google-sub",
+        "email": "teste@example.com", "email_verified": True, "name": "Outra identidade",
+    }, None))
+    class FakeResponse:
+        status_code = 200
+        def json(self): return {"id_token": "fake"}
+    class FakeClient:
+        def __init__(self, **kwargs): pass
+        def __enter__(self): return self
+        def __exit__(self, *args): pass
+        def post(self, *args, **kwargs): return FakeResponse()
+        def get(self, *args, **kwargs): return FakeResponse()
+    monkeypatch.setattr(auth_router.httpx, "Client", FakeClient)
+    start = client.get("/auth/google", follow_redirects=False)
+    state = parse_qs(urlparse(start.headers["location"]).query)["state"][0]
+    response = client.get(f"/auth/google/callback?code=code&state={state}", follow_redirects=False)
+    assert "account_conflict" in response.headers["location"]
+    assert client.get("/auth/account").json()["google_vinculado"] is False
+
+
+def test_vinculacao_google_autenticada_preserva_conta_e_permite_login(client, monkeypatch):
+    configure_google(monkeypatch)
+    monkeypatch.setattr(auth_router, "_validate_google_token", lambda *args: ({
+        "iss": "https://accounts.google.com", "aud": "client-id", "sub": "linked-google-sub",
+        "email": "google-linked@example.com", "email_verified": True, "name": "Google Vinculado",
+    }, None))
+
+    class FakeResponse:
+        status_code = 200
+        def json(self): return {"id_token": "fake"}
+
+    class FakeClient:
+        def __init__(self, **kwargs): pass
+        def __enter__(self): return self
+        def __exit__(self, *args): pass
+        def post(self, *args, **kwargs): return FakeResponse()
+        def get(self, *args, **kwargs): return FakeResponse()
+
+    monkeypatch.setattr(auth_router.httpx, "Client", FakeClient)
+    started = client.post("/auth/google/link/start")
+    assert started.status_code == 200
+    query = parse_qs(urlparse(started.json()["url"]).query)
+    callback = client.get(f"/auth/google/callback?code=code&state={query['state'][0]}", follow_redirects=False)
+    assert "google_link=success" in callback.headers["location"]
+    assert client.get("/auth/account").json()["google_vinculado"] is True
+    client.post("/auth/logout")
+    assert client.post("/auth/login", json={"email": "teste@example.com", "senha": "senha-segura"}).status_code == 200

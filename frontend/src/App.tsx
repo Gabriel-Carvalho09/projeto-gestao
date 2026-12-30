@@ -9,7 +9,7 @@ const today = new Date().toISOString().slice(0, 10);
 const money = (value: string | number) => Number(value || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const dateBR = (value: string | null) => value ? new Intl.DateTimeFormat("pt-BR").format(new Date(`${value.slice(0, 10)}T12:00:00`)) : "Não informado";
 const emptyItem = () => ({ nome_produto: "", marca: "Natura", quantidade: 1, custo_unitario: "", preco_unitario: "" });
-type Tab = "dashboard" | "clientes" | "vendas" | "financeiro";
+type Tab = "dashboard" | "clientes" | "vendas" | "financeiro" | "conta";
 type Client = { id: number; nome: string; telefone: string; data_nascimento: string | null; observacoes: string | null };
 type Item = ReturnType<typeof emptyItem>;
 type Sale = { id: number; cliente_id: number; data_venda: string; desconto_total: string; tipo_desconto: "valor" | "percentual"; valor_total: string; observacoes: string | null; itens: Item[] };
@@ -56,13 +56,14 @@ function Finance({ onMessage }: { onMessage: (message: string, error?: boolean) 
 export function App() {
   const [user, setUser] = useState<{ nome: string } | null>(null); const [checking, setChecking] = useState(true); const [registering, setRegistering] = useState(false); const [forgot, setForgot] = useState(false); const [registerMessage, setRegisterMessage] = useState("");
   const oauthError = new URLSearchParams(window.location.search).get("oauth_error");
+  const oauthSpecificMessage = ({ token_invalido: "O Google retornou um token inválido.", token_expirado: "A resposta do Google expirou. Tente novamente.", audiencia_invalida: "A resposta do Google não pertence a este aplicativo.", account_conflict: "Já existe uma conta com este e-mail. Entre com sua senha e vincule o Google em Minha conta.", google_already_linked: "Esta conta Google já está vinculada a outra conta do Projeto Gestão.", account_has_other_google: "Sua conta já possui outra conta Google vinculada.", email_nao_verificado: "O Google não confirmou a posse deste e-mail.", provider_unavailable: "O Google está indisponível no momento. Tente novamente.", token_exchange_failed: "O Google não aceitou a autenticação. Tente novamente.", session_expired: "Sua sessão expirou. Entre novamente para vincular o Google." } as Record<string, string>)[oauthError ?? ""] ?? "";
   const oauthMessage = oauthError ? ({ not_configured: "O login com Google ainda não está configurado neste ambiente.", cancelled: "O login com Google foi cancelado.", invalid_state: "A sessão do login Google expirou. Tente novamente.", invalid_nonce: "Não foi possível validar a resposta do Google.", account_conflict: "Já existe uma conta com este e-mail. Entre com sua senha para vincular a conta com segurança.", unverified_email: "O Google não confirmou a posse deste e-mail.", validation_failed: "Não foi possível validar o login Google. Tente novamente.", provider_error: "O Google não respondeu corretamente. Tente novamente.", invalid_callback: "A resposta do Google está incompleta. Tente novamente.", account_disabled: "Esta conta está desativada." } as Record<string, string>)[oauthError] ?? "Não foi possível concluir o login Google." : "";
   const verificationToken = new URLSearchParams(window.location.hash.replace(/^#/, "")).get("token");
   useEffect(() => { apiFetch(`${API}/auth/me`).then(response => response.ok ? response.json() : null).then(setUser).finally(() => setChecking(false)); }, []);
   if (window.location.pathname === "/confirmar-email" && verificationToken) return <VerifyEmail token={verificationToken} />;
   if (window.location.pathname === "/redefinir-senha" && verificationToken) return <ResetPasswordWithVisibility token={verificationToken} />;
   if (checking) return <main className="page"><p className="empty">Verificando sessão...</p></main>;
-  if (!user) return registering ? <Register onBack={() => { setRegistering(false); setRegisterMessage(""); }} onSuccess={message => { setRegistering(false); setRegisterMessage(message); }} /> : forgot ? <ForgotPassword onBack={() => setForgot(false)} /> : <Login onLogin={setUser} successMessage={registerMessage} oauthMessage={oauthMessage} onRegister={() => { setRegisterMessage(""); setRegistering(true); }} onForgot={() => setForgot(true)} />;
+  if (!user) return registering ? <Register onBack={() => { setRegistering(false); setRegisterMessage(""); }} onSuccess={message => { setRegistering(false); setRegisterMessage(message); }} /> : forgot ? <ForgotPassword onBack={() => setForgot(false)} /> : <Login onLogin={setUser} successMessage={registerMessage} oauthMessage={oauthSpecificMessage || oauthMessage} onRegister={() => { setRegisterMessage(""); setRegistering(true); }} onForgot={() => setForgot(true)} />;
   return <AuthenticatedApp user={user} onLogout={() => { void apiFetch(`${API}/auth/logout`, { method: "POST" }).finally(() => setUser(null)); }} />;
 }
 
@@ -144,9 +145,28 @@ function ResetPasswordWithVisibility({ token }: { token: string }) {
   return <main className="page login-page"><section className="card login-card"><p className="eyebrow">PROJETO GESTÃO</p><h1>Redefinir senha</h1>{message && <p className="message" role="status">{message}</p>}<form onSubmit={submit}><label>Nova senha<div className="password-field"><input required minLength={10} type={visible ? "text" : "password"} autoComplete="new-password" value={senha} onChange={e => setSenha(e.target.value)} /><button className="link-button" type="button" onClick={() => setVisible(!visible)}>{visible ? "Ocultar" : "Mostrar"}</button></div></label><label>Confirmar senha<div className="password-field"><input required minLength={10} type={visible ? "text" : "password"} autoComplete="new-password" value={confirmar} onChange={e => setConfirmar(e.target.value)} /></div></label><button className="button primary" disabled={loading}>{loading ? "Salvando..." : "Redefinir senha"}</button></form><a className="link-button register-back" href="/">Voltar para entrar</a></section></main>;
 }
 
+function Account() {
+  const [account, setAccount] = useState<{ nome: string; email: string; google_vinculado: boolean } | null>(null);
+  const [error, setError] = useState(""); const [linking, setLinking] = useState(false);
+  useEffect(() => { apiFetch(`${API}/auth/account`).then(async response => { if (!response.ok) throw Error(await apiError(response)); setAccount(await response.json()); }).catch(cause => setError(cause instanceof Error ? cause.message : "Não foi possível carregar sua conta.")); }, []);
+  async function linkGoogle() {
+    setLinking(true); setError("");
+    try {
+      const response = await apiFetch(`${API}/auth/google/link/start`, { method: "POST" });
+      if (!response.ok) throw Error(await apiError(response));
+      const data = await response.json() as { url?: string };
+      if (!data.url) throw Error("Não foi possível iniciar a vinculação Google.");
+      window.location.assign(data.url);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Não foi possível vincular o Google."); setLinking(false); }
+  }
+  if (!account) return <section className="card"><h2>Minha conta</h2>{error ? <p className="message error">{error}</p> : <p className="empty">Carregando...</p>}</section>;
+  return <section className="card account-card"><h2>Minha conta</h2><p><strong>Nome</strong><br />{account.nome}</p><p><strong>E-mail</strong><br />{account.email}</p><p><strong>Google</strong><br />{account.google_vinculado ? "Vinculado — você pode entrar com Google ou senha." : "Não vinculado."}</p>{error && <p className="message error" role="alert">{error}</p>}{!account.google_vinculado && <button className="button primary" disabled={linking} onClick={() => void linkGoogle()}>{linking ? "Abrindo Google..." : "Vincular Google"}</button>}</section>;
+}
+
 function AuthenticatedApp({ user, onLogout }: { user: { nome: string }; onLogout: () => void }) {
-  const [tab, setTab] = useState<Tab>("dashboard"); const [clients, setClients] = useState<Client[]>([]); const [message, setMessage] = useState(""); const [messageError, setMessageError] = useState(false);
+  const initialTab: Tab = new URLSearchParams(window.location.search).get("google_link") === "success" ? "conta" : "dashboard";
+  const [tab, setTab] = useState<Tab>(initialTab); const [clients, setClients] = useState<Client[]>([]); const [message, setMessage] = useState(initialTab === "conta" ? "Google vinculado com sucesso." : ""); const [messageError, setMessageError] = useState(false);
   useEffect(() => { apiFetch(`${API}/clientes`).then(response => response.ok ? response.json() : []).then(setClients).catch(() => setClients([])); }, [tab]);
   const notify = (value: string, error = false) => { setMessage(value); setMessageError(error); }; const title = tab === "dashboard" ? `Dashboard · Bem-vindo de volta, ${user.nome}` : tab[0].toUpperCase() + tab.slice(1);
-  return <main className="page"><header className="hero"><div><p className="eyebrow">PROJETO GESTÃO</p><h1>{title}</h1><p className="description">Clientes, vendas e controle financeiro em um só lugar.</p></div><button className="button secondary" onClick={onLogout}>Sair</button></header><nav className="tabs">{([["dashboard", "Dashboard"], ["clientes", "Clientes"], ["vendas", "Vendas"], ["financeiro", "Financeiro"]] as const).map(([key, label]) => <button key={key} className={tab === key ? "active" : ""} onClick={() => { setTab(key); setMessage(""); }}>{label}</button>)}</nav>{message && <p className={`message ${messageError ? "error" : "success"}`} role="alert">{message}</p>}{tab === "dashboard" ? <Dashboard onNavigate={setTab} /> : tab === "clientes" ? <Clients onMessage={notify} /> : tab === "vendas" ? <Sales clients={clients} onMessage={notify} /> : <Finance onMessage={notify} />}</main>;
+  return <main className="page"><header className="hero"><div><p className="eyebrow">PROJETO GESTÃO</p><h1>{title}</h1><p className="description">Clientes, vendas e controle financeiro em um só lugar.</p></div><button className="button secondary" onClick={onLogout}>Sair</button></header><nav className="tabs">{([["dashboard", "Dashboard"], ["clientes", "Clientes"], ["vendas", "Vendas"], ["financeiro", "Financeiro"], ["conta", "Minha conta"]] as const).map(([key, label]) => <button key={key} className={tab === key ? "active" : ""} onClick={() => { setTab(key); setMessage(""); }}>{label}</button>)}</nav>{message && <p className={`message ${messageError ? "error" : "success"}`} role="alert">{message}</p>}{tab === "dashboard" ? <Dashboard onNavigate={setTab} /> : tab === "clientes" ? <Clients onMessage={notify} /> : tab === "vendas" ? <Sales clients={clients} onMessage={notify} /> : tab === "financeiro" ? <Finance onMessage={notify} /> : <Account />}</main>;
 }

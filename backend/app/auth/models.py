@@ -51,6 +51,7 @@ class GoogleOAuthState(Base):
     state_hash: Mapped[str] = mapped_column(String(128), nullable=False, unique=True, index=True)
     nonce_hash: Mapped[str] = mapped_column(String(128), nullable=False)
     code_verifier: Mapped[str] = mapped_column(String(128), nullable=False)
+    usuario_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id", ondelete="CASCADE"), nullable=True, index=True)
     expira_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
     usado_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)

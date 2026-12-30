@@ -44,3 +44,9 @@ O SMTP fica em `localhost:1025`. Para desenvolvimento, defina `EMAIL_ENABLED=tru
 ## Produção
 
 Use um provedor SMTP transacional, remetente verificado e HTTPS. Configure SPF, DKIM e DMARC conforme o provedor. O backend usa `EMAIL_ENABLED`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_USE_TLS`, `SMTP_USE_SSL`, `EMAIL_FROM`, `EMAIL_FROM_NAME` e `APP_BASE_URL`. TLS e SSL não podem ser ativados juntos; em produção a URL pública deve ser HTTPS e o Mailpit não deve ser iniciado.
+
+## Vincular Google a uma conta existente
+
+O login Google não vincula automaticamente uma conta apenas porque os e-mails são iguais. Entre primeiro com e-mail e senha, abra `Minha conta` e clique em `Vincular Google`. Essa operação exige sessão autenticada e proteção CSRF; somente depois da autenticação oficial do Google o `google_sub` é gravado na mesma conta. Clientes, vendas, pagamentos, despesas, metas e demais dados permanecem no mesmo usuário.
+
+Se o Google mostrar um e-mail já cadastrado, a mensagem orienta a entrar com a senha e concluir o vínculo em `Minha conta`. A tentativa não cria uma conta duplicada.

@@ -34,6 +34,12 @@ class UsuarioRead(BaseModel):
     atualizado_em: datetime
 
 
+class MinhaContaRead(BaseModel):
+    nome: str
+    email: str
+    google_vinculado: bool
+
+
 class EmailRequest(BaseModel):
     email: EmailStr
 
