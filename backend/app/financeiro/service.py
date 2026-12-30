@@ -31,8 +31,8 @@ def situacao(venda: Venda, recebido: Decimal, hoje: date | None = None) -> str:
     return "pendente"
 
 
-def registrar_pagamento(db: Session, venda_id: int, dados: PagamentoCreate) -> Pagamento:
-    venda = db.scalar(select(Venda).where(Venda.id == venda_id).with_for_update())
+def registrar_pagamento(db: Session, venda_id: int, dados: PagamentoCreate, consultora_id: int | None = None) -> Pagamento:
+    venda = db.scalar(select(Venda).where(Venda.id == venda_id, Venda.consultora_id == consultora_id).with_for_update())
     if venda is None:
         raise LookupError("Venda não encontrada.")
     if dados.chave_idempotencia:
@@ -50,12 +50,12 @@ def registrar_pagamento(db: Session, venda_id: int, dados: PagamentoCreate) -> P
     return pagamento
 
 
-def listar_pagamentos(db: Session, venda_id: int) -> list[Pagamento]:
-    return list(db.scalars(select(Pagamento).where(Pagamento.venda_id == venda_id).order_by(Pagamento.data_pagamento, Pagamento.id)).all())
+def listar_pagamentos(db: Session, venda_id: int, consultora_id: int | None = None) -> list[Pagamento]:
+    return list(db.scalars(select(Pagamento).join(Venda, Pagamento.venda_id == Venda.id).where(Pagamento.venda_id == venda_id, Venda.consultora_id == consultora_id).order_by(Pagamento.data_pagamento, Pagamento.id)).all())
 
 
-def listar_contas(db: Session, inicio: date | None, fim: date | None) -> list[dict]:
-    query = select(Venda, Cliente).join(Cliente, Cliente.id == Venda.cliente_id).order_by(Venda.data_venda.desc(), Venda.id.desc())
+def listar_contas(db: Session, inicio: date | None, fim: date | None, consultora_id: int | None = None) -> list[dict]:
+    query = select(Venda, Cliente).join(Cliente, Cliente.id == Venda.cliente_id).where(Venda.consultora_id == consultora_id).order_by(Venda.data_venda.desc(), Venda.id.desc())
     if inicio: query = query.where(Venda.data_venda >= inicio)
     if fim: query = query.where(Venda.data_venda <= fim)
     return [{"venda_id": v.id, "cliente_id": v.cliente_id, "cliente_nome": c.nome, "data_venda": v.data_venda,
@@ -64,12 +64,12 @@ def listar_contas(db: Session, inicio: date | None, fim: date | None) -> list[di
              "situacao": situacao(v, total_pago(db, v.id))} for v, c in db.execute(query)]
 
 
-def criar_despesa(db: Session, dados: DespesaCreate) -> Despesa:
-    despesa = Despesa(**dados.model_dump()); db.add(despesa); db.commit(); db.refresh(despesa); return despesa
+def criar_despesa(db: Session, dados: DespesaCreate, consultora_id: int | None = None) -> Despesa:
+    despesa = Despesa(**dados.model_dump(), consultora_id=consultora_id); db.add(despesa); db.commit(); db.refresh(despesa); return despesa
 
 
-def listar_despesas(db: Session, inicio: date | None, fim: date | None, categoria: str | None) -> list[Despesa]:
-    query = select(Despesa).order_by(Despesa.data_despesa.desc(), Despesa.id.desc())
+def listar_despesas(db: Session, inicio: date | None, fim: date | None, categoria: str | None, consultora_id: int | None = None) -> list[Despesa]:
+    query = select(Despesa).where(Despesa.consultora_id == consultora_id).order_by(Despesa.data_despesa.desc(), Despesa.id.desc())
     if inicio: query = query.where(Despesa.data_despesa >= inicio)
     if fim: query = query.where(Despesa.data_despesa <= fim)
     if categoria: query = query.where(Despesa.categoria == categoria)
@@ -81,13 +81,13 @@ def editar_despesa(db: Session, despesa: Despesa, dados: DespesaUpdate) -> Despe
     db.commit(); db.refresh(despesa); return despesa
 
 
-def resumo(db: Session, inicio: date | None, fim: date | None) -> dict:
-    contas = listar_contas(db, inicio, fim)
-    vendas_query = select(Venda)
+def resumo(db: Session, inicio: date | None, fim: date | None, consultora_id: int | None = None) -> dict:
+    contas = listar_contas(db, inicio, fim, consultora_id)
+    vendas_query = select(Venda).where(Venda.consultora_id == consultora_id)
     if inicio: vendas_query = vendas_query.where(Venda.data_venda >= inicio)
     if fim: vendas_query = vendas_query.where(Venda.data_venda <= fim)
     vendas = list(db.scalars(vendas_query).all())
-    despesas = listar_despesas(db, inicio, fim, None)
+    despesas = listar_despesas(db, inicio, fim, None, consultora_id)
     total_vendido = moeda(sum((v.valor_total for v in vendas), Decimal("0")))
     recebido = moeda(sum((item["valor_recebido"] for item in contas), Decimal("0")))
     pendente = moeda(sum((item["saldo_pendente"] for item in contas), Decimal("0")))

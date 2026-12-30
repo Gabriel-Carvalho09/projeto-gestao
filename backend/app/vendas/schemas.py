@@ -1,6 +1,8 @@
 from datetime import date, datetime
 from decimal import Decimal
 
+from typing import Literal
+
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
@@ -25,6 +27,7 @@ class VendaCreate(BaseModel):
     data_venda: date
     vencimento: date | None = None
     desconto_total: Decimal = Field(default=Decimal("0.00"), ge=0, max_digits=12, decimal_places=2)
+    tipo_desconto: Literal["valor", "percentual"] = "valor"
     observacoes: str | None = Field(default=None, max_length=2000)
     itens: list[ItemVendaCreate] = Field(min_length=1)
 
@@ -41,6 +44,7 @@ class VendaRead(BaseModel):
     data_venda: date
     vencimento: date | None
     desconto_total: Decimal
+    tipo_desconto: Literal["valor", "percentual"]
     valor_total: Decimal
     custo_total: Decimal
     lucro_bruto: Decimal
@@ -54,6 +58,7 @@ class VendaUpdate(BaseModel):
     data_venda: date
     vencimento: date | None = None
     desconto_total: Decimal = Field(default=Decimal("0.00"), ge=0, max_digits=12, decimal_places=2)
+    tipo_desconto: Literal["valor", "percentual"] = "valor"
     observacoes: str | None = Field(default=None, max_length=2000)
     itens: list[ItemVendaCreate] = Field(min_length=1)
 

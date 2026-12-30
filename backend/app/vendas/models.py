@@ -11,10 +11,12 @@ class Venda(Base):
     __tablename__ = "vendas"
 
     id: Mapped[int] = mapped_column(primary_key=True)
+    consultora_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id", ondelete="RESTRICT"), nullable=True, index=True)
     cliente_id: Mapped[int] = mapped_column(ForeignKey("clientes.id", ondelete="RESTRICT"), nullable=False, index=True)
     data_venda: Mapped[date] = mapped_column(Date, nullable=False, index=True)
     vencimento: Mapped[date | None] = mapped_column(Date, nullable=True, index=True)
     desconto_total: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False, default=Decimal("0.00"))
+    tipo_desconto: Mapped[str] = mapped_column(String(12), nullable=False, default="valor", server_default="valor")
     valor_total: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
     custo_total: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
     lucro_bruto: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)

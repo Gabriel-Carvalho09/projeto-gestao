@@ -18,11 +18,27 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-gestao}:${POSTGRES_PASSWORD:-gestao_dev}@db:5432/${POSTGRES_DB:-gestao}
       CORS_ORIGINS: '["http://localhost:5173"]'
+      APP_ENV: ${APP_ENV:-development}
+      APP_BASE_URL: ${APP_BASE_URL:-http://localhost:5173}
+      EMAIL_ENABLED: ${EMAIL_ENABLED:-false}
+      SMTP_HOST: ${SMTP_HOST:-mailpit}
+      SMTP_PORT: ${SMTP_PORT:-1025}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_USE_TLS: ${SMTP_USE_TLS:-false}
+      SMTP_USE_SSL: ${SMTP_USE_SSL:-false}
+      EMAIL_FROM: ${EMAIL_FROM:-no-reply@projetogestao.local}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-http://localhost:8000/auth/google/callback}
+      EMAIL_FROM_NAME: ${EMAIL_FROM_NAME:-Projeto Gestão}
+      SESSION_EXPIRE_HOURS: 12
+      COOKIE_SECURE: "false"
     volumes: [./backend:/app]
     ports: ["8000:8000"]
     depends_on:
       db: {condition: service_healthy}
-    command: sh -c "pip install --no-cache-dir -r requirements.txt && alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload --reload-dir /app"
+    command: sh -c "pip install --no-cache-dir -r requirements.txt && alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload --reload-dir /app/app"
   frontend:
     image: node:22-alpine
     working_dir: /app
@@ -32,6 +48,10 @@ services:
     depends_on: [backend]
     # --force evita que o Vite reutilize uma otimização antiga ao trocar de branch.
     command: sh -c "npm install && npm run dev -- --force"
+  mailpit:
+    image: axllent/mailpit:latest
+    ports: ["8025:8025", "1025:1025"]
+    profiles: ["mailpit"]
 volumes:
   postgres_data:
   frontend_node_modules:

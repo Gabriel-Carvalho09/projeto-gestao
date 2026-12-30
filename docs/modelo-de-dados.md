@@ -4,6 +4,9 @@ O esquema combina o que já foi implementado com o desenho das próximas etapas.
 
 ## Entidades
 
+- `usuarios`: consultora autenticável, com e-mail único e hash Argon2id.
+- `sessoes`: sessão revogável com hash do token, hash CSRF, expiração e revogação.
+
 - `consultoras`: conta/tenant da operação.
 - `clientes`: dados de contato, pertencentes a uma consultora quando a identidade existir.
 - `marcas`, `produtos`, `movimentacoes_estoque` e `contas_financeiras`: próximas etapas; `vendas` e `venda_itens` foram implementadas nesta etapa.
@@ -26,6 +29,8 @@ A migração `backend/migrations/versions/0003_data_nascimento_cliente.py` adici
 `vendas.vencimento` é opcional. `pagamentos` guarda venda, valor, data efetiva, forma, observações e chave de idempotência. `despesas` guarda descrição, categoria, valor e data efetiva. Todos os valores monetários usam `NUMERIC(12,2)`.
 
 ## Relacionamentos e isolamento
+
+Na etapa 7, `usuarios 1:N clientes`, `usuarios 1:N vendas` e `usuarios 1:N despesas`; itens e pagamentos herdam o escopo da venda. Linhas legadas permanecem sem proprietário até `assign_legacy_data.py` ser executado explicitamente.
 
 O desenho futuro é `consultoras 1:N clientes`. Autenticação e tabela de consultoras ainda não foram implementadas; por isso, o módulo não recebe `consultora_id` livre do navegador. O escopo por consultora será aplicado no backend quando a identidade for criada.
 
