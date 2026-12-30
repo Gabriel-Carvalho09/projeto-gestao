@@ -25,6 +25,16 @@ def test_pagamentos_parciais_integral_e_idempotencia(client):
     assert contas["situacao"] == "paga"
 
 
+def test_chave_idempotencia_e_isolada_por_venda(client):
+    cliente_id = cliente(client)["id"]
+    primeira = venda(client, cliente_id)
+    segunda = venda(client, cliente_id)
+    assert pagamento(client, primeira["id"], "10.00", "mesma-chave").status_code == 201
+    repetido_em_outra_venda = pagamento(client, segunda["id"], "10.00", "mesma-chave")
+    assert repetido_em_outra_venda.status_code == 201
+    assert repetido_em_outra_venda.json()["venda_id"] == segunda["id"]
+
+
 def test_rejeitar_pagamento_invalido_e_venda_inexistente(client):
     assert pagamento(client, 999, "10.00").status_code == 404
     sale = venda(client, cliente(client)["id"], vencimento="2099-12-01")

@@ -5,7 +5,8 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-gestao}
       POSTGRES_USER: ${POSTGRES_USER:-gestao}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-gestao_dev}
-    ports: ["${POSTGRES_PORT:-5432}:5432"]
+    # Mantém o banco acessível apenas pelo host local; remova o bind em produção.
+    ports: ["127.0.0.1:${POSTGRES_PORT:-5432}:5432"]
     volumes: [postgres_data:/var/lib/postgresql/data]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-gestao} -d ${POSTGRES_DB:-gestao}"]
@@ -33,7 +34,7 @@ services:
       GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-http://localhost:8000/auth/google/callback}
       EMAIL_FROM_NAME: ${EMAIL_FROM_NAME:-Projeto Gestão}
       SESSION_EXPIRE_HOURS: 12
-      COOKIE_SECURE: "false"
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
     volumes: [./backend:/app]
     ports: ["8000:8000"]
     depends_on:

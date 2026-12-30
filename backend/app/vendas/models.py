@@ -50,7 +50,8 @@ class Pagamento(Base):
     data_pagamento: Mapped[date] = mapped_column(Date, nullable=False, index=True)
     forma_pagamento: Mapped[str] = mapped_column(String(30), nullable=False)
     observacoes: Mapped[str | None] = mapped_column(Text, nullable=True)
-    chave_idempotencia: Mapped[str | None] = mapped_column(String(100), nullable=True, unique=True)
+    # A chave só é idempotente dentro da própria venda; não é um identificador global.
+    chave_idempotencia: Mapped[str | None] = mapped_column(String(100), nullable=True)
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
     venda: Mapped[Venda] = relationship(back_populates="pagamentos")

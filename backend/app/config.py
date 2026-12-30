@@ -43,6 +43,14 @@ class Settings(BaseSettings):
                 raise ValueError("SMTP_USE_TLS ou SMTP_USE_SSL deve estar ativo em produção.")
             if not self.app_base_url.lower().startswith("https://"):
                 raise ValueError("APP_BASE_URL deve usar HTTPS em produção.")
+            if not self.cookie_secure:
+                raise ValueError("COOKIE_SECURE must be true in production.")
+            if not self.google_redirect_uri.lower().startswith("https://"):
+                raise ValueError("GOOGLE_REDIRECT_URI must use HTTPS in production.")
+            if not self.cors_origins or any(origin == "*" or not origin.lower().startswith("https://") for origin in self.cors_origins):
+                raise ValueError("CORS_ORIGINS must contain only explicit HTTPS origins in production.")
+            if "gestao_dev" in self.database_url or "localhost" in self.database_url or "@db:" in self.database_url:
+                raise ValueError("DATABASE_URL development value cannot be used in production.")
         return self
 
 
