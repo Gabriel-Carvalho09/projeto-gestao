@@ -59,17 +59,6 @@ export function App() {
   const oauthMessage = oauthError ? ({ not_configured: "O login com Google ainda não está configurado neste ambiente.", cancelled: "O login com Google foi cancelado.", invalid_state: "A sessão do login Google expirou. Tente novamente.", invalid_nonce: "Não foi possível validar a resposta do Google.", account_conflict: "Já existe uma conta com este e-mail. Entre com sua senha para vincular a conta com segurança.", unverified_email: "O Google não confirmou a posse deste e-mail.", validation_failed: "Não foi possível validar o login Google. Tente novamente.", provider_error: "O Google não respondeu corretamente. Tente novamente.", invalid_callback: "A resposta do Google está incompleta. Tente novamente.", account_disabled: "Esta conta está desativada." } as Record<string, string>)[oauthError] ?? "Não foi possível concluir o login Google." : "";
   const verificationToken = new URLSearchParams(window.location.hash.replace(/^#/, "")).get("token");
   useEffect(() => { apiFetch(`${API}/auth/me`).then(response => response.ok ? response.json() : null).then(setUser).finally(() => setChecking(false)); }, []);
-  useEffect(() => {
-    const startGoogle = (event: MouseEvent) => {
-      const target = event.target as HTMLElement;
-      if (target.tagName === "BUTTON" && target.textContent?.trim() === "Continuar com Google") {
-        event.preventDefault();
-        window.location.assign(`${API}/auth/google`);
-      }
-    };
-    document.addEventListener("click", startGoogle, true);
-    return () => document.removeEventListener("click", startGoogle, true);
-  }, []);
   if (window.location.pathname === "/confirmar-email" && verificationToken) return <VerifyEmail token={verificationToken} />;
   if (window.location.pathname === "/redefinir-senha" && verificationToken) return <ResetPasswordWithVisibility token={verificationToken} />;
   if (checking) return <main className="page"><p className="empty">Verificando sessão...</p></main>;
@@ -77,12 +66,51 @@ export function App() {
   return <AuthenticatedApp user={user} onLogout={() => { void apiFetch(`${API}/auth/logout`, { method: "POST" }).finally(() => setUser(null)); }} />;
 }
 
-function Login({ onLogin, onRegister, onForgot, successMessage, oauthMessage }: { onLogin: (user: { nome: string }) => void; onRegister: () => void; onForgot: () => void; successMessage: string; oauthMessage: string }) {
+function LoginLegacy({ onLogin, onRegister, onForgot, successMessage, oauthMessage }: { onLogin: (user: { nome: string }) => void; onRegister: () => void; onForgot: () => void; successMessage: string; oauthMessage: string }) {
   const [email, setEmail] = useState(""); const [senha, setSenha] = useState(""); const [visible, setVisible] = useState(false); const [loading, setLoading] = useState(false); const [resending, setResending] = useState(false); const [error, setError] = useState(""); const [resendMessage, setResendMessage] = useState("");
   useEffect(() => { if (oauthMessage) setError(oauthMessage); }, [oauthMessage]);
   async function submit(event: FormEvent) { event.preventDefault(); setLoading(true); setError(""); try { const response = await apiFetch(`${API}/auth/login`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, senha }) }); if (!response.ok) throw Error(await apiError(response)); onLogin(await response.json()); } catch (e) { setError(e instanceof Error ? e.message : "E-mail ou senha inválidos."); } finally { setLoading(false); } }
   async function resendConfirmation() { if (!email.trim()) { setError("Informe seu e-mail para reenviar a confirmação."); return; } setResending(true); setError(""); setResendMessage(""); try { const response = await apiFetch(`${API}/auth/resend-confirmation`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email }) }); if (!response.ok) throw Error(await apiError(response)); setResendMessage((await response.json()).message); } catch (e) { setError(e instanceof Error ? e.message : "Não foi possível reenviar a confirmação."); } finally { setResending(false); } }
   return <main className="page login-page"><section className="card login-card"><p className="eyebrow">PROJETO GESTÃO</p><h1>Entrar</h1><p className="description">Acesse sua agenda comercial.</p>{error && <p className="message error" role="alert">{error}</p>}<form onSubmit={submit}><label>E-mail<input type="email" required autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} /></label><label>Senha<div className="password-field"><input type={visible ? "text" : "password"} required autoComplete="current-password" value={senha} onChange={e => setSenha(e.target.value)} /><button className="link-button" type="button" onClick={() => setVisible(!visible)}>{visible ? "Ocultar" : "Mostrar"}</button></div></label><button className="button primary" disabled={loading}>{loading ? "Entrando..." : "Entrar"}</button><button className="button secondary" type="button" onClick={async () => { const response = await apiFetch(`${API}/auth/google`); if (!response.ok) setError(await apiError(response)); }}>Continuar com Google</button><button className="link-button forgot-link" type="button" onClick={onForgot}>Esqueci minha senha</button>{resendMessage && <p className="message success" role="status">{resendMessage}</p>}<button className="link-button resend-confirmation" type="button" disabled={resending} onClick={() => void resendConfirmation()}>{resending ? "Enviando..." : "Reenviar e-mail de confirmação"}</button></form><p className="register-prompt">Ainda não tem uma conta?</p><button className="button secondary" type="button" onClick={onRegister}>Criar conta</button></section></main>;
+}
+
+export function GoogleLoginButton({ navigate = (url: string) => window.location.assign(url) }: { navigate?: (url: string) => void }) {
+  return <button className="button secondary" type="button" onClick={() => navigate(`${API}/auth/google`)}>Continuar com Google</button>;
+}
+
+function Login({ onLogin, onRegister, onForgot, successMessage, oauthMessage }: { onLogin: (user: { nome: string }) => void; onRegister: () => void; onForgot: () => void; successMessage: string; oauthMessage: string }) {
+  const [email, setEmail] = useState("");
+  const [senha, setSenha] = useState("");
+  const [visible, setVisible] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [resending, setResending] = useState(false);
+  const [error, setError] = useState(oauthMessage);
+  const [resendMessage, setResendMessage] = useState("");
+
+  useEffect(() => setError(oauthMessage), [oauthMessage]);
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    setLoading(true);
+    setError("");
+    try {
+      const response = await apiFetch(`${API}/auth/login`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, senha }) });
+      if (!response.ok) throw Error(await apiError(response));
+      onLogin(await response.json());
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "E-mail ou senha inválidos.");
+    } finally { setLoading(false); }
+  }
+  async function resendConfirmation() {
+    if (!email.trim()) { setError("Informe seu e-mail para reenviar a confirmação."); return; }
+    setResending(true); setError(""); setResendMessage("");
+    try {
+      const response = await apiFetch(`${API}/auth/resend-confirmation`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email }) });
+      if (!response.ok) throw Error(await apiError(response));
+      setResendMessage((await response.json()).message);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Não foi possível reenviar a confirmação."); }
+    finally { setResending(false); }
+  }
+  return <main className="page login-page"><section className="card login-card"><p className="eyebrow">PROJETO GESTÃO</p><h1>Entrar</h1><p className="description">Acesse sua agenda comercial.</p>{error && <p className="message error" role="alert">{error}</p>}<form onSubmit={submit}><label>E-mail<input type="email" required autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} /></label><label>Senha<div className="password-field"><input type={visible ? "text" : "password"} required autoComplete="current-password" value={senha} onChange={e => setSenha(e.target.value)} /><button className="link-button" type="button" onClick={() => setVisible(value => !value)}>{visible ? "Ocultar" : "Mostrar"}</button></div></label><button className="button primary" disabled={loading}>{loading ? "Entrando..." : "Entrar"}</button><GoogleLoginButton /><button className="link-button forgot-link" type="button" onClick={onForgot}>Esqueci minha senha</button>{resendMessage && <p className="message success" role="status">{resendMessage}</p>}<button className="link-button resend-confirmation" type="button" disabled={resending} onClick={() => void resendConfirmation()}>{resending ? "Enviando..." : "Reenviar e-mail de confirmação"}</button></form><p className="register-prompt">Ainda não tem uma conta?</p><button className="button secondary" type="button" onClick={onRegister}>Criar conta</button></section></main>;
 }
 
 function Register({ onBack, onSuccess }: { onBack: () => void; onSuccess: (message: string) => void }) {
