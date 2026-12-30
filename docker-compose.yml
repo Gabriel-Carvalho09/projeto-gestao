@@ -5,7 +5,8 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-gestao}
       POSTGRES_USER: ${POSTGRES_USER:-gestao}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-gestao_dev}
-    ports: ["${POSTGRES_PORT:-5432}:5432"]
+    # Mantém o banco acessível apenas pelo host local; remova o bind em produção.
+    ports: ["127.0.0.1:${POSTGRES_PORT:-5432}:5432"]
     volumes: [postgres_data:/var/lib/postgresql/data]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-gestao} -d ${POSTGRES_DB:-gestao}"]
@@ -17,7 +18,7 @@ services:
     working_dir: /app
     environment:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-gestao}:${POSTGRES_PASSWORD:-gestao_dev}@db:5432/${POSTGRES_DB:-gestao}
-      CORS_ORIGINS: '["http://localhost:5173"]'
+      CORS_ORIGINS: ${CORS_ORIGINS:-["http://localhost:5173"]}
       APP_ENV: ${APP_ENV:-development}
       APP_BASE_URL: ${APP_BASE_URL:-http://localhost:5173}
       EMAIL_ENABLED: ${EMAIL_ENABLED:-false}
@@ -33,12 +34,12 @@ services:
       GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-http://localhost:8000/auth/google/callback}
       EMAIL_FROM_NAME: ${EMAIL_FROM_NAME:-Projeto Gestão}
       SESSION_EXPIRE_HOURS: 12
-      COOKIE_SECURE: "false"
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
     volumes: [./backend:/app]
     ports: ["8000:8000"]
     depends_on:
       db: {condition: service_healthy}
-    command: sh -c "pip install --no-cache-dir -r requirements.txt && alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload --reload-dir /app/app"
+    command: sh -c "pip install --no-cache-dir -r requirements.txt && alembic upgrade head && if [ \"$$APP_ENV\" = \"production\" ]; then uvicorn app.main:app --host 0.0.0.0 --port 8000 --no-access-log; else uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload --reload-dir /app/app; fi"
   frontend:
     image: node:22-alpine
     working_dir: /app

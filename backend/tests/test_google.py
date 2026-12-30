@@ -72,6 +72,37 @@ def test_google_state_invalido_e_callback_reutilizado(client, monkeypatch):
     state = parse_qs(urlparse(start.headers["location"]).query)["state"][0]
     first = client.get(f"/auth/google/callback?error=access_denied&state={state}", follow_redirects=False)
     assert "cancelled" in first.headers["location"]
+    reused = client.get(f"/auth/google/callback?error=access_denied&state={state}", follow_redirects=False)
+    assert "invalid_state" in reused.headers["location"]
+
+
+def test_google_callback_exige_o_mesmo_navegador(client, monkeypatch):
+    configure_google(monkeypatch)
+    start = client.get("/auth/google", follow_redirects=False)
+    state = parse_qs(urlparse(start.headers["location"]).query)["state"][0]
+    client.cookies.pop("gestao_oauth_state", None)
+    response = client.get(f"/auth/google/callback?code=code&state={state}", follow_redirects=False)
+    assert "invalid_state" in response.headers["location"]
+
+
+def test_google_link_exige_sessao_original_ainda_valida(client, monkeypatch):
+    configure_google(monkeypatch)
+    started = client.post("/auth/google/link/start")
+    assert started.status_code == 200
+    state = parse_qs(urlparse(started.json()["url"]).query)["state"][0]
+    client.post("/auth/logout")
+    response = client.get(f"/auth/google/callback?error=access_denied&state={state}", follow_redirects=False)
+    assert "session_expired" in response.headers["location"]
+
+
+def test_google_link_rejeita_login_novo_na_mesma_conta(client, monkeypatch):
+    configure_google(monkeypatch)
+    started = client.post("/auth/google/link/start")
+    state = parse_qs(urlparse(started.json()["url"]).query)["state"][0]
+    client.post("/auth/logout")
+    assert client.post("/auth/login", json={"email": "teste@example.com", "senha": "senha-segura"}).status_code == 200
+    response = client.get(f"/auth/google/callback?error=access_denied&state={state}", follow_redirects=False)
+    assert "session_expired" in response.headers["location"]
 
 
 def test_email_google_ja_cadastrado_com_senha_nao_vincula_automaticamente(client, monkeypatch):

@@ -36,7 +36,10 @@ def registrar_pagamento(db: Session, venda_id: int, dados: PagamentoCreate, cons
     if venda is None:
         raise LookupError("Venda não encontrada.")
     if dados.chave_idempotencia:
-        existente = db.scalar(select(Pagamento).where(Pagamento.chave_idempotencia == dados.chave_idempotencia))
+        existente = db.scalar(select(Pagamento).where(
+            Pagamento.venda_id == venda_id,
+            Pagamento.chave_idempotencia == dados.chave_idempotencia,
+        ))
         if existente:
             return existente
     recebido = total_pago(db, venda_id)

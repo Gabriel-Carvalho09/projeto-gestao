@@ -52,6 +52,19 @@ class GoogleOAuthState(Base):
     nonce_hash: Mapped[str] = mapped_column(String(128), nullable=False)
     code_verifier: Mapped[str] = mapped_column(String(128), nullable=False)
     usuario_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id", ondelete="CASCADE"), nullable=True, index=True)
+    sessao_id: Mapped[int | None] = mapped_column(ForeignKey("sessoes.id", ondelete="CASCADE"), nullable=True, index=True)
     expira_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
     usado_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class RateLimitBucket(Base):
+    """Contador compartilhado entre instâncias, com uma linha por origem/conta."""
+
+    __tablename__ = "rate_limit_buckets"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    chave_hash: Mapped[str] = mapped_column(String(128), nullable=False, unique=True, index=True)
+    contador: Mapped[int] = mapped_column(nullable=False, default=0)
+    janela_inicia_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    expira_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
