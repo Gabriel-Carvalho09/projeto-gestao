@@ -18,7 +18,7 @@ services:
     working_dir: /app
     environment:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-gestao}:${POSTGRES_PASSWORD:-gestao_dev}@db:5432/${POSTGRES_DB:-gestao}
-      CORS_ORIGINS: '["http://localhost:5173"]'
+      CORS_ORIGINS: ${CORS_ORIGINS:-["http://localhost:5173"]}
       APP_ENV: ${APP_ENV:-development}
       APP_BASE_URL: ${APP_BASE_URL:-http://localhost:5173}
       EMAIL_ENABLED: ${EMAIL_ENABLED:-false}
@@ -39,7 +39,7 @@ services:
     ports: ["8000:8000"]
     depends_on:
       db: {condition: service_healthy}
-    command: sh -c "pip install --no-cache-dir -r requirements.txt && alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload --reload-dir /app/app"
+    command: sh -c "pip install --no-cache-dir -r requirements.txt && alembic upgrade head && if [ \"$$APP_ENV\" = \"production\" ]; then uvicorn app.main:app --host 0.0.0.0 --port 8000 --no-access-log; else uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload --reload-dir /app/app; fi"
   frontend:
     image: node:22-alpine
     working_dir: /app

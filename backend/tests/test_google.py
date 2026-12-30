@@ -95,6 +95,16 @@ def test_google_link_exige_sessao_original_ainda_valida(client, monkeypatch):
     assert "session_expired" in response.headers["location"]
 
 
+def test_google_link_rejeita_login_novo_na_mesma_conta(client, monkeypatch):
+    configure_google(monkeypatch)
+    started = client.post("/auth/google/link/start")
+    state = parse_qs(urlparse(started.json()["url"]).query)["state"][0]
+    client.post("/auth/logout")
+    assert client.post("/auth/login", json={"email": "teste@example.com", "senha": "senha-segura"}).status_code == 200
+    response = client.get(f"/auth/google/callback?error=access_denied&state={state}", follow_redirects=False)
+    assert "session_expired" in response.headers["location"]
+
+
 def test_email_google_ja_cadastrado_com_senha_nao_vincula_automaticamente(client, monkeypatch):
     configure_google(monkeypatch)
     monkeypatch.setattr(auth_router, "_validate_google_token", lambda *args: ({

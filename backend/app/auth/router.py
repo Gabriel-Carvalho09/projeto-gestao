@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.auth.email import EmailDeliveryError, confirmation_body, recovery_body, send_email
 from app.auth.models import GoogleOAuthState, Sessao, TokenAutenticacao, Usuario
-from app.auth.rate_limit import clear as clear_rate_limit, consume as consume_rate_limit
+from app.auth.rate_limit import clear_account, consume as consume_rate_limit
 from app.auth.schemas import EmailRequest, LoginRequest, MinhaContaRead, RegisterRequest, ResetPasswordRequest, TokenRequest, UsuarioRead
 from app.auth.security import create_one_time_token, create_session, current_session, get_current_user, hash_token, normalize_email, password_hasher, require_csrf, verify_password
 from app.config import settings
@@ -31,9 +31,9 @@ def _check_rate_limit(db: Session, key: str, message: str, origin: str) -> None:
             raise HTTPException(status_code=429, detail=message, headers={"Retry-After": str(retry_after)})
 
 
-def _clear_rate_limit(db: Session, key: str, origin: str) -> None:
-    clear_rate_limit(db, key)
-    clear_rate_limit(db, f"origin:{origin}")
+def _clear_rate_limit(db: Session, key: str) -> None:
+    # O bucket da origem é deliberadamente preservado após um sucesso.
+    clear_account(db, key)
 
 
 def _google_redirect(code: str) -> RedirectResponse:
@@ -52,14 +52,14 @@ def _pkce_challenge(verifier: str) -> str:
     return base64.urlsafe_b64encode(digest).rstrip(b"=").decode("ascii")
 
 
-def _google_authorization_url(db: Session, owner_id: int | None = None) -> str:
+def _google_authorization_url(db: Session, owner_id: int | None = None, session_id: int | None = None) -> str:
     now = datetime.now(timezone.utc)
     state = secrets.token_urlsafe(32)
     nonce = secrets.token_urlsafe(32)
     verifier = secrets.token_urlsafe(64)
     db.query(GoogleOAuthState).filter(GoogleOAuthState.expira_em < now).delete(synchronize_session=False)
     db.add(GoogleOAuthState(state_hash=hash_token(state), nonce_hash=hash_token(nonce), code_verifier=verifier,
-                            usuario_id=owner_id, expira_em=now + timedelta(minutes=10)))
+                            usuario_id=owner_id, sessao_id=session_id, expira_em=now + timedelta(minutes=10)))
     db.commit()
     params = urlencode({"client_id": settings.google_client_id, "redirect_uri": settings.google_redirect_uri,
                         "response_type": "code", "scope": "openid email profile", "state": state,
@@ -91,7 +91,7 @@ def _validate_google_token(id_token: str, jwks: dict, expected_nonce_hash: str) 
 
 @router.post("/login", response_model=UsuarioRead)
 def login(payload: LoginRequest, request: Request, response: Response, db: Session = Depends(get_db)) -> Usuario:
-    key = f"{request.client.host if request.client else 'unknown'}:{normalize_email(str(payload.email))}"
+    key = f"login:{normalize_email(str(payload.email))}"
     origin = request.client.host if request.client else "unknown"
     _check_rate_limit(db, key, "Muitas tentativas. Tente novamente mais tarde.", origin)
     user = db.scalar(select(Usuario).where(Usuario.email == normalize_email(str(payload.email))))
@@ -99,7 +99,7 @@ def login(payload: LoginRequest, request: Request, response: Response, db: Sessi
         raise HTTPException(status_code=401, detail="E-mail ou senha inválidos.")
     if not user.email_verificado:
         raise HTTPException(status_code=403, detail="Confirme seu e-mail antes de entrar.")
-    _clear_rate_limit(db, key, origin)
+    _clear_rate_limit(db, key)
     _, raw_session, raw_csrf = create_session(db, user)
     response.set_cookie(settings.session_cookie_name, raw_session, httponly=True, secure=settings.cookie_secure, samesite="lax", max_age=settings.session_expire_hours * 3600, path="/")
     response.set_cookie(settings.csrf_cookie_name, raw_csrf, httponly=False, secure=settings.cookie_secure, samesite="lax", max_age=settings.session_expire_hours * 3600, path="/")
@@ -108,7 +108,7 @@ def login(payload: LoginRequest, request: Request, response: Response, db: Sessi
 
 @router.post("/register", response_model=UsuarioRead, status_code=status.HTTP_201_CREATED)
 def register(payload: RegisterRequest, request: Request, db: Session = Depends(get_db)) -> Usuario:
-    key = f"register:{request.client.host if request.client else 'unknown'}:{normalize_email(str(payload.email))}"
+    key = f"register:{normalize_email(str(payload.email))}"
     origin = request.client.host if request.client else "unknown"
     _check_rate_limit(db, key, "Muitas tentativas. Tente novamente mais tarde.", origin)
     if payload.senha != payload.confirmar_senha:
@@ -132,7 +132,7 @@ def register(payload: RegisterRequest, request: Request, db: Session = Depends(g
         send_email(user.email, "Confirme seu e-mail - Projeto Gestão", confirmation_body(f"{settings.app_base_url}/confirmar-email#token={quote(raw_token)}"))
     except EmailDeliveryError:
         raise HTTPException(status_code=503, detail="Não foi possível enviar o e-mail de confirmação. Tente novamente mais tarde.") from None
-    _clear_rate_limit(db, key, origin)
+    _clear_rate_limit(db, key)
     return user
 
 
@@ -161,7 +161,7 @@ def verify_email_post(payload: TokenRequest, db: Session = Depends(get_db)) -> d
 
 @router.post("/resend-confirmation", response_model=dict[str, str])
 def resend_confirmation(payload: EmailRequest, request: Request, db: Session = Depends(get_db)) -> dict[str, str]:
-    key = f"confirm:{request.client.host if request.client else 'unknown'}:{normalize_email(str(payload.email))}"
+    key = f"confirm:{normalize_email(str(payload.email))}"
     origin = request.client.host if request.client else "unknown"
     _check_rate_limit(db, key, "Aguarde alguns minutos antes de solicitar novo envio.", origin)
     user = db.scalar(select(Usuario).where(Usuario.email == normalize_email(str(payload.email))))
@@ -179,7 +179,7 @@ def resend_confirmation(payload: EmailRequest, request: Request, db: Session = D
 
 @router.post("/forgot-password", response_model=dict[str, str])
 def forgot_password(payload: EmailRequest, request: Request, db: Session = Depends(get_db)) -> dict[str, str]:
-    key = f"forgot:{request.client.host if request.client else 'unknown'}:{normalize_email(str(payload.email))}"
+    key = f"forgot:{normalize_email(str(payload.email))}"
     origin = request.client.host if request.client else "unknown"
     _check_rate_limit(db, key, "Aguarde alguns minutos antes de tentar novamente.", origin)
     user = db.scalar(select(Usuario).where(Usuario.email == normalize_email(str(payload.email))))
@@ -243,10 +243,11 @@ def google_login_real(request: Request, db: Session = Depends(get_db)) -> Respon
 
 
 @router.post("/google/link/start", response_model=dict[str, str])
-def start_google_link(response: Response, db: Session = Depends(get_db), user: Usuario = Depends(require_csrf)) -> dict[str, str]:
+def start_google_link(request: Request, response: Response, db: Session = Depends(get_db), user: Usuario = Depends(require_csrf)) -> dict[str, str]:
     if not settings.google_client_id or not settings.google_client_secret:
         raise HTTPException(status_code=503, detail="Login com Google não está configurado neste ambiente.")
-    url = _google_authorization_url(db, user.id)
+    session, _ = current_session(request, db)
+    url = _google_authorization_url(db, user.id, session.id)
     state = url.split("state=", 1)[1].split("&", 1)[0]
     _set_oauth_browser_cookie(response, state)
     return {"url": url}
@@ -270,7 +271,8 @@ def google_callback_real(request: Request, db: Session = Depends(get_db)) -> Res
             original_session, original_user = current_session(request, db)
         except HTTPException:
             return _google_redirect("session_expired")
-        if original_session.usuario_id != item.usuario_id or original_user.id != item.usuario_id or not original_user.ativo:
+        if (original_session.usuario_id != item.usuario_id or original_user.id != item.usuario_id
+                or original_session.id != item.sessao_id or not original_user.ativo):
             return _google_redirect("session_expired")
     item.usado_em = now
     db.commit()
@@ -309,7 +311,8 @@ def google_callback_real(request: Request, db: Session = Depends(get_db)) -> Res
             original_session, owner = current_session(request, db)
         except HTTPException:
             return _google_redirect("session_expired")
-        if owner.id != item.usuario_id or original_session.usuario_id != item.usuario_id or not owner.ativo:
+        if (owner.id != item.usuario_id or original_session.usuario_id != item.usuario_id
+                or original_session.id != item.sessao_id or not owner.ativo):
             return _google_redirect("session_expired")
         if linked_user is not None and linked_user.id != owner.id:
             return _google_redirect("google_already_linked")

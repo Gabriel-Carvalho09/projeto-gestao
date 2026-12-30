@@ -7,14 +7,26 @@ from app.config import Settings, settings
 
 def test_rejeita_tls_e_ssl_ao_mesmo_tempo():
     with pytest.raises(ValidationError, match="SMTP_USE_TLS"):
-        Settings(smtp_use_tls=True, smtp_use_ssl=True)
+        Settings(_env_file=None, smtp_use_tls=True, smtp_use_ssl=True)
 
 
 def test_producao_exige_smtp_tls_credenciais_e_https():
     with pytest.raises(ValidationError, match="EMAIL_ENABLED"):
-        Settings(app_env="production")
+        Settings(_env_file=None, app_env="production")
     with pytest.raises(ValidationError, match="HTTPS"):
-        Settings(app_env="production", email_enabled=True, smtp_host="smtp.test", smtp_username="u", smtp_password="p", smtp_use_tls=True, app_base_url="http://app.test")
+        Settings(_env_file=None, app_env="production", email_enabled=True, smtp_host="smtp.test", smtp_username="u", smtp_password="p", smtp_use_tls=True, app_base_url="http://app.test")
+
+
+def test_producao_exige_cookie_secure_com_origens_configuradas():
+    with pytest.raises(ValidationError, match="COOKIE_SECURE"):
+        Settings(
+            _env_file=None,
+            app_env="production", email_enabled=True, smtp_host="smtp.test", smtp_username="u",
+            smtp_password="p", smtp_use_tls=True, app_base_url="https://app.test",
+            google_redirect_uri="https://api.test/auth/google/callback",
+            cors_origins=["https://app.test"],
+            database_url="postgresql+psycopg://user:secret@db.internal:5432/gestao",
+        )
 
 
 def test_envia_smtp_com_starttls_e_autenticacao(monkeypatch):

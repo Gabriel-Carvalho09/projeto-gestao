@@ -16,7 +16,8 @@ def test_csrf_e_logout_invalidam_sessao(client):
 
 def test_limitacao_de_tentativas_de_login(client):
     client.cookies.clear()
-    for _ in range(5):
+    # O login válido do fixture já consumiu uma unidade do bucket global da origem.
+    for _ in range(4):
         assert client.post("/auth/login", json={"email": "limite@example.com", "senha": "errada"}).status_code == 401
     response = client.post("/auth/login", json={"email": "limite@example.com", "senha": "errada"})
     assert response.status_code == 429
