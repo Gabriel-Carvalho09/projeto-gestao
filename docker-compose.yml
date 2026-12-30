@@ -28,6 +28,9 @@ services:
       SMTP_USE_TLS: ${SMTP_USE_TLS:-false}
       SMTP_USE_SSL: ${SMTP_USE_SSL:-false}
       EMAIL_FROM: ${EMAIL_FROM:-no-reply@projetogestao.local}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-http://localhost:8000/auth/google/callback}
       EMAIL_FROM_NAME: ${EMAIL_FROM_NAME:-Projeto Gestão}
       SESSION_EXPIRE_HOURS: 12
       COOKIE_SECURE: "false"

@@ -1,12 +1,18 @@
 from datetime import datetime, timedelta, timezone
-from urllib.parse import quote
+from urllib.parse import quote, urlencode
+import base64
+import hashlib
+import secrets
+import httpx
+from authlib.jose import JsonWebToken, JoseError
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi.responses import RedirectResponse
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.auth.email import EmailDeliveryError, confirmation_body, recovery_body, send_email
-from app.auth.models import Sessao, TokenAutenticacao, Usuario
+from app.auth.models import GoogleOAuthState, Sessao, TokenAutenticacao, Usuario
 from app.auth.schemas import EmailRequest, LoginRequest, RegisterRequest, ResetPasswordRequest, TokenRequest, UsuarioRead
 from app.auth.security import create_one_time_token, create_session, current_session, get_current_user, hash_token, normalize_email, password_hasher, require_csrf, verify_password
 from app.config import settings
@@ -28,6 +34,15 @@ def _rate_limit_error(key: str, message: str) -> HTTPException:
     values = _attempts.get(key, [])
     retry_after = max(1, int(settings.login_rate_limit_window_seconds - (now - min(values)))) if values else settings.login_rate_limit_window_seconds
     return HTTPException(status_code=429, detail=message, headers={"Retry-After": str(retry_after)})
+
+
+def _google_redirect(code: str) -> RedirectResponse:
+    return RedirectResponse(f"{settings.app_base_url}/?oauth_error={quote(code)}", status_code=303)
+
+
+def _pkce_challenge(verifier: str) -> str:
+    digest = hashlib.sha256(verifier.encode("ascii")).digest()
+    return base64.urlsafe_b64encode(digest).rstrip(b"=").decode("ascii")
 
 
 @router.post("/login", response_model=UsuarioRead)
@@ -160,6 +175,91 @@ def reset_password(payload: ResetPasswordRequest, db: Session = Depends(get_db))
 
 
 @router.get("/google")
+def google_login_real(request: Request, db: Session = Depends(get_db)) -> Response:
+    if not settings.google_client_id or not settings.google_client_secret:
+        return _google_redirect("not_configured")
+    now = datetime.now(timezone.utc)
+    state = secrets.token_urlsafe(32)
+    nonce = secrets.token_urlsafe(32)
+    verifier = secrets.token_urlsafe(64)
+    db.query(GoogleOAuthState).filter(GoogleOAuthState.expira_em < now).delete(synchronize_session=False)
+    db.add(GoogleOAuthState(state_hash=hash_token(state), nonce_hash=hash_token(nonce), code_verifier=verifier,
+                            expira_em=now + timedelta(minutes=10)))
+    db.commit()
+    params = urlencode({"client_id": settings.google_client_id, "redirect_uri": settings.google_redirect_uri,
+                        "response_type": "code", "scope": "openid email profile", "state": state,
+                        "nonce": nonce, "code_challenge": _pkce_challenge(verifier), "code_challenge_method": "S256"})
+    return RedirectResponse(f"{settings.google_authorization_endpoint}?{params}", status_code=307)
+
+
+@router.get("/google/callback")
+def google_callback(request: Request, db: Session = Depends(get_db)) -> Response:
+    error = request.query_params.get("error")
+    if error:
+        return _google_redirect("cancelled" if error == "access_denied" else "provider_error")
+    state_value = request.query_params.get("state")
+    code = request.query_params.get("code")
+    if not state_value or not code:
+        return _google_redirect("invalid_callback")
+    item = db.scalar(select(GoogleOAuthState).where(GoogleOAuthState.state_hash == hash_token(state_value)).with_for_update())
+    now = datetime.now(timezone.utc)
+    expires = item.expira_em.replace(tzinfo=timezone.utc) if item and item.expira_em.tzinfo is None else (item.expira_em if item else now)
+    if item is None or item.usado_em is not None or expires <= now:
+        return _google_redirect("invalid_state")
+    item.usado_em = now
+    db.commit()
+    try:
+        with httpx.Client(timeout=10.0) as http:
+            token_response = http.post(settings.google_token_endpoint, data={
+                "code": code, "client_id": settings.google_client_id, "client_secret": settings.google_client_secret,
+                "redirect_uri": settings.google_redirect_uri, "grant_type": "authorization_code",
+                "code_verifier": item.code_verifier,
+            })
+            if token_response.status_code != 200:
+                return _google_redirect("validation_failed")
+            id_token = token_response.json().get("id_token")
+            if not isinstance(id_token, str):
+                return _google_redirect("validation_failed")
+            jwks_response = http.get(settings.google_jwks_uri)
+            if jwks_response.status_code != 200:
+                return _google_redirect("validation_failed")
+            claims = JsonWebToken(["RS256"]).decode(id_token, jwks_response.json())
+            claims.validate()
+    except (httpx.HTTPError, JoseError, ValueError, KeyError):
+        return _google_redirect("validation_failed")
+    if claims.get("iss") not in {"https://accounts.google.com", "accounts.google.com"} or claims.get("aud") != settings.google_client_id:
+        return _google_redirect("validation_failed")
+    nonce = claims.get("nonce")
+    if not isinstance(nonce, str) or not secrets.compare_digest(hash_token(nonce), item.nonce_hash):
+        return _google_redirect("invalid_nonce")
+    google_sub, email = claims.get("sub"), claims.get("email")
+    if not isinstance(google_sub, str) or not isinstance(email, str) or claims.get("email_verified") is not True:
+        return _google_redirect("unverified_email")
+    user = db.scalar(select(Usuario).where(Usuario.google_sub == google_sub))
+    if user is None:
+        normalized = normalize_email(email)
+        if db.scalar(select(Usuario).where(Usuario.email == normalized)):
+            return _google_redirect("account_conflict")
+        name = claims.get("name") or normalized.split("@", 1)[0]
+        user = Usuario(nome=str(name)[:160], email=normalized, senha_hash=password_hasher.hash(secrets.token_urlsafe(32)),
+                       ativo=True, email_verificado=True, google_sub=google_sub)
+        db.add(user)
+        try:
+            db.commit()
+        except IntegrityError:
+            db.rollback()
+            return _google_redirect("account_conflict")
+        db.refresh(user)
+    if not user.ativo:
+        return _google_redirect("account_disabled")
+    _, raw_session, raw_csrf = create_session(db, user)
+    redirect = RedirectResponse(f"{settings.app_base_url}/?oauth=success", status_code=303)
+    redirect.set_cookie(settings.session_cookie_name, raw_session, httponly=True, secure=settings.cookie_secure, samesite="lax", max_age=settings.session_expire_hours * 3600, path="/")
+    redirect.set_cookie(settings.csrf_cookie_name, raw_csrf, httponly=False, secure=settings.cookie_secure, samesite="lax", max_age=settings.session_expire_hours * 3600, path="/")
+    return redirect
+
+
+@router.get("/google-legacy-placeholder")
 def google_login() -> dict[str, str]:
     if not settings.google_client_id or not settings.google_client_secret:
         raise HTTPException(status_code=503, detail="Login com Google não está configurado neste ambiente.")
